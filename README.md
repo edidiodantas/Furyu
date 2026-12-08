@@ -117,7 +117,9 @@ O motor de IA é trocável **só pelo `.env`**, sem mexer no código (regra obri
 Outras opções no `.env`:
 
 - `SUMMARY_LLM_MODEL`: um modelo mais barato só para resumir os trechos.
-- `EMBEDDING_MODEL`: o padrão é `st-*`, local. `ollama/bge-m3` também roda local e é multilíngue, bom para português. Se trocar o embedding, o app pede para reindexar.
+- `EMBEDDING_MODEL`: o padrão é `st-BAAI/bge-m3` (Padrão IPEIA), local e multilíngue. `ollama/bge-m3` é o mesmo modelo via Ollama. Se trocar o embedding, o app pede para reindexar. Para rodar sem internet, aponte `HF_HOME` para o cache onde o bge-m3 já está e use `HF_HUB_OFFLINE=1`.
+- `CHUNK_TOKENS` e `CHUNK_OVERLAP_TOKENS`: os documentos enviados são recortados em trechos de até 512 tokens do bge-m3, com 64 de sobreposição.
+- `READY_CHUNKS_FILE`: JSONL do Indexador RAG. O botão **Importar trechos prontos**, na barra lateral, põe esses trechos no acervo sem recortar de novo, com as figuras, tabelas e fórmulas, que aparecem junto da resposta.
 - `ANSWER_LENGTH`, `EVIDENCE_K` e `ANSWER_MAX_SOURCES`: com modelos maiores, aumente-os para respostas mais longas e com mais fontes.
 
 **Privacidade:** com um provedor na nuvem, trechos dos documentos e as perguntas são enviados a ele. A tela mostra um aviso quando isso acontece.

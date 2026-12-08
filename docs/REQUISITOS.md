@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 | --- | --- |
-| Versão do documento | 1.0 |
+| Versão do documento | 1.1 (Padrão IPEIA) |
 | Data | 2026-11-19 |
 | Produto | IPeia Acadêmico (antes "AcervoQA"), versão 0.2.0 |
 | Repositório | `edidiodantas/Furyu` |
@@ -102,6 +102,20 @@ Ajudar uma pessoa pesquisadora a **pesquisar, ler e escrever textos acadêmicos*
 | RF-36 | Informar os dados bibliográficos de cada documento (livro, artigo, documento on-line); preencher a partir do catálogo nos PDFs baixados | Alta | Implementado |
 | RF-37 | Citações no texto no padrão NBR 10520:2023, como (Silva, 2020, p. 15), com opção de caixa alta (`CITATION_UPPERCASE`), e lista de REFERÊNCIAS em ordem alfabética montada pelo código | Alta | Implementado (formato das referências NBR 6023 não conferido no texto oficial) |
 
+### 2.5 Padrão IPEIA para RAGs (v1.0, 08/12/2026)
+
+Requisitos comuns a todas as RAGs IPEIA (fonte: `~/IPEIA/PADRAO_IPEIA_RAG.md`).
+
+| ID | Requisito | Prioridade | Status |
+| --- | --- | --- | --- |
+| PAD-01 | **Modelo de embedding.** A RAG usa `BAAI/bge-m3` (multilíngue, 1024 dimensões, até 8192 tokens), aqui `st-BAAI/bge-m3` (local, offline com `HF_HOME` + `HF_HUB_OFFLINE=1`). Trocar o modelo exige reindexar todo o acervo, e a RAG recusa o índice gerado com outro modelo | Obrigatória | Implementado (`meta.json` + RF-28) |
+| PAD-02 | **Tamanho dos trechos.** Cada trecho tem até **512 tokens**, contados com o tokenizador do bge-m3, e sobreposição de 64 tokens. O limite do modelo (8192) nunca pode ser menor que o tamanho do trecho | Obrigatória | Implementado: os trechos do PaperQA2 são refeitos por tokens (`CHUNK_TOKENS`, `CHUNK_OVERLAP_TOKENS`; valor acima de 8192 é recusado) |
+| PAD-03 | **Imagens obrigatórias.** A resposta mostra, junto do trecho citado, as imagens ligadas a ele: figuras, gráficos, tabelas e fórmulas (`figure_files`, `formula_image_files`, `image_files`). Fórmula aparece só como imagem | Obrigatória | Implementado (seção "Imagens dos trechos citados" e em cada fonte) |
+| PAD-04 | **Trechos prontos.** A RAG aceita os trechos do pacote do Indexador IPEIA sem recortá-los de novo | Obrigatória | Implementado (`Docs.aadd_texts`, sem recorte) |
+| PAD-05 | **Entrada pelo Indexador.** Importador que lê `~/IPEIA/02_IPEIA_Academico/para_importar/ipeia_academico_acervo.jsonl` (campos `id`, `text`, `metadata`) e faz upsert pelo `id` | Obrigatória | Implementado (botão "Importar trechos prontos"; `READY_CHUNKS_FILE`) |
+| PAD-06 | **Metadados guardados em cada trecho.** `document_name`, `page_indices`, `chunk_id`, `source_file` e as listas de imagens | Obrigatória | Implementado (campos extras do `Text`, persistidos no `docs.pkl`) |
+| PAD-07 | **Perfil no Indexador.** Perfil `ipeia academico` em `~/.config/indexador-rag/perfis_rag.json` (`BAAI/bge-m3`, 8192, aceita trechos prontos), e "1 Conferir condições" dá ✓ em tudo | Obrigatória | Implementado (perfil atualizado em 08/12/2026) |
+
 ## 3. Requisitos não funcionais
 
 | ID | Categoria | Requisito | Status |
@@ -120,7 +134,7 @@ Ajudar uma pessoa pesquisadora a **pesquisar, ler e escrever textos acadêmicos*
 | RNF-10 | Desempenho | A checagem do Ollama não bloqueia a interface por mais de 3 s e fica em cache por 30 s | Implementado |
 | RNF-11 | Portabilidade | Mesmo código no Windows 11 e no Linux (Deepin/Ubuntu), com Python 3.11+. Docker opcional | Implementado |
 | RNF-12 | Manutenibilidade | Código modular em camadas, sem dependências circulares, com módulos de até cerca de 300 linhas (exceto a UI) | Implementado |
-| RNF-13 | Testabilidade | Testes unitários sem rede e sem Ollama (dependências injetadas), rodando com `python -m pytest` | Implementado (195 testes) |
+| RNF-13 | Testabilidade | Testes unitários sem rede e sem Ollama (dependências injetadas), rodando com `python -m pytest` | Implementado (222 testes) |
 | RNF-14 | Reprodutibilidade | Versões de dependências fixadas (lock) | Proposto |
 | RNF-15 | Usabilidade | Interface em português, com mensagens que dizem o que fazer em caso de erro | Implementado |
 | RNF-16 | Integridade acadêmica | Lembrar o usuário de conferir as citações no original | Implementado (aviso no README e no .md exportado) |
@@ -233,7 +247,7 @@ As dependências seguem num só sentido (UI → serviço → dados/integrações
 | --- | --- | --- |
 | PaperQA2 (`paper-qa`) | Parsing, chunking, embeddings, recuperação e resposta com citações | Modo manual (`Docs.aadd` / `Docs.aquery`), sem agente |
 | Motor de IA (LiteLLM) | LLM para os quatro papéis | Ollama por padrão; troca por `.env` (RF-30) |
-| sentence-transformers | Embeddings locais (`st-multi-qa-MiniLM-L6-cos-v1`) | Via extra `paper-qa[local]` |
+| sentence-transformers | Embeddings locais (`st-BAAI/bge-m3`, Padrão IPEIA) | Via extra `paper-qa[local]` |
 | Streamlit | Interface web local | Só em `127.0.0.1` |
 | Oasisbr, Semantic Scholar, Crossref, Unpaywall, SciELO | Descoberta de artigos e de PDFs abertos | APIs públicas. O Semantic Scholar tem limite de taxa sem chave |
 
@@ -258,7 +272,10 @@ As dependências seguem num só sentido (UI → serviço → dados/integrações
 | `*_API_KEY` | vazio | Chave do provedor na nuvem |
 | `EMBEDDING_API_BASE` | vazio | Servidor do embedding |
 | `ANSWER_LENGTH`, `EVIDENCE_K`, `ANSWER_MAX_SOURCES` | `cerca de 300 palavras`, 10, 5 | Tamanho e abrangência da resposta |
-| `EMBEDDING_MODEL` | `st-multi-qa-MiniLM-L6-cos-v1` | Embeddings locais |
+| `EMBEDDING_MODEL` | `st-BAAI/bge-m3` | Embeddings locais (PAD-01) |
+| `CHUNK_TOKENS`, `CHUNK_OVERLAP_TOKENS`, `CHUNK_TOKENIZER` | 512, 64, `BAAI/bge-m3` | Recorte dos documentos enviados (PAD-02) |
+| `READY_CHUNKS_FILE` | `~/IPEIA/02_IPEIA_Academico/para_importar/ipeia_academico_acervo.jsonl` | Trechos prontos do Indexador RAG (PAD-05) |
+| `HF_HOME`, `HF_HUB_OFFLINE` | vazio | Cache do bge-m3 e modo sem rede |
 | `PDF_DIR` | `./documentos` | Arquivos |
 | `PQA_HOME` | `./.pqa` | Índice e cache |
 | `ANSWER_LANGUAGE` | `português do Brasil` | Idioma das respostas |
@@ -301,3 +318,6 @@ As dependências seguem num só sentido (UI → serviço → dados/integrações
 | RF-36 | `abnt.build_reference`, `abnt.prefill_from_catalog`, `library.set_reference` | `tests/test_abnt.py`, `tests/test_library.py` |
 | RF-37 | `abnt.format_reference`, `citations.format_answer` | `tests/test_abnt.py`, `tests/test_citations.py`, `tests/test_research_service.py` |
 | RNF-08 | `research_service.add_document` | `tests/test_research_service.py` |
+| PAD-01, PAD-02 | `config.load_config`, `chunking.TokenRechunker`, `chunking.token_windows` | `tests/test_padrao_ipeia.py` |
+| PAD-03 | `chunk_media.cited_images`, `ui/writing_modes._render_cited_images` | `tests/test_padrao_ipeia.py` |
+| PAD-04, PAD-05, PAD-06 | `ready_chunks.py`, `research_service.import_ready_chunks` | `tests/test_padrao_ipeia.py` |

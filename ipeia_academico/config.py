@@ -18,7 +18,14 @@ from ipeia_academico.providers import Provider, UnknownProviderError, get_provid
 
 DEFAULT_PROVIDER = "ollama"
 DEFAULT_OLLAMA_MODEL = "qwen3.5:4b"
-DEFAULT_EMBEDDING_MODEL = "st-multi-qa-MiniLM-L6-cos-v1"
+# Padrão IPEIA (PAD-01/02): bge-m3 local (sentence-transformers), trechos de 512 tokens
+# com sobreposição de 64, contados com o tokenizador do próprio bge-m3.
+DEFAULT_EMBEDDING_MODEL = "st-BAAI/bge-m3"
+DEFAULT_CHUNK_TOKENIZER = "BAAI/bge-m3"
+EMBEDDING_MAX_TOKENS = 8192  # limite do bge-m3
+DEFAULT_CHUNK_TOKENS = 512
+DEFAULT_CHUNK_OVERLAP_TOKENS = 64
+DEFAULT_READY_CHUNKS_FILE = "~/IPEIA/02_IPEIA_Academico/para_importar/ipeia_academico_acervo.jsonl"
 DEFAULT_ANSWER_LANGUAGE = "português do Brasil"
 DEFAULT_ANSWER_LENGTH = "cerca de 300 palavras"
 DEFAULT_EVIDENCE_K = 10
@@ -52,6 +59,10 @@ class AppConfig:
     evidence_k: int
     answer_max_sources: int
     citation_uppercase: bool = False
+    chunk_tokens: int = DEFAULT_CHUNK_TOKENS
+    chunk_overlap_tokens: int = DEFAULT_CHUNK_OVERLAP_TOKENS
+    chunk_tokenizer: str = DEFAULT_CHUNK_TOKENIZER
+    ready_chunks_file: Path = Path(DEFAULT_READY_CHUNKS_FILE).expanduser()
 
     @property
     def llm_name(self) -> str:
@@ -176,6 +187,12 @@ def load_config(env: Mapping[str, str], root: Path) -> AppConfig:
 
     summary_model = _validate_model("SUMMARY_LLM_MODEL", _get(env, "SUMMARY_LLM_MODEL", model))
     email = _get(env, "CONTACT_EMAIL")
+    chunk_tokens = _positive_int(env, "CHUNK_TOKENS", DEFAULT_CHUNK_TOKENS, EMBEDDING_MAX_TOKENS)
+    overlap = _positive_int(env, "CHUNK_OVERLAP_TOKENS", DEFAULT_CHUNK_OVERLAP_TOKENS, EMBEDDING_MAX_TOKENS)
+    if overlap >= chunk_tokens:
+        raise ConfigError(
+            f"CHUNK_OVERLAP_TOKENS ({overlap}) deve ser menor que CHUNK_TOKENS ({chunk_tokens})."
+        )
 
     return AppConfig(
         provider=provider,
@@ -198,6 +215,12 @@ def load_config(env: Mapping[str, str], root: Path) -> AppConfig:
         answer_max_sources=_positive_int(env, "ANSWER_MAX_SOURCES", DEFAULT_ANSWER_MAX_SOURCES, 50),
         # NBR 10520:2023 usa (Silva, 2020); algumas instituições ainda pedem (SILVA, 2020).
         citation_uppercase=_bool(env, "CITATION_UPPERCASE", False),
+        chunk_tokens=chunk_tokens,
+        chunk_overlap_tokens=overlap,
+        chunk_tokenizer=_validate_model(
+            "CHUNK_TOKENIZER", _get(env, "CHUNK_TOKENIZER", DEFAULT_CHUNK_TOKENIZER)
+        ),
+        ready_chunks_file=_resolve_path(_get(env, "READY_CHUNKS_FILE", DEFAULT_READY_CHUNKS_FILE), root),
     )
 
 

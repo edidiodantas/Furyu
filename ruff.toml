@@ -3,3 +3,7 @@ target-version = "py311"
 
 [lint]
 select = ["E", "F", "W", "B", "I"]
+
+[lint.per-file-ignores]
+# app.py lê o .env antes de importar o PaperQA2 (HF_HOME do cache do bge-m3).
+"app.py" = ["E402"]
