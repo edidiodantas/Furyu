@@ -10,6 +10,7 @@ from typing import Any
 import streamlit as st
 
 from ipeia_academico.academic_prompts import DEFAULT_SECTIONS, Mode, WritingInputError
+from ipeia_academico.chunk_media import ChunkImages, cited_images, images_of_text
 from ipeia_academico.citations import FormattedAnswer
 from ipeia_academico.config import AppConfig
 from ipeia_academico.export import document_to_markdown
@@ -162,6 +163,7 @@ def render_result(config: AppConfig) -> None:
     st.subheader("4. Resultado")
     formatted = shown.formatted
     st.markdown(formatted.text)
+    _render_cited_images(cited_images(shown.sessions))
     if formatted.references:
         st.markdown("#### REFERÊNCIAS")
         for ref in formatted.references:
@@ -197,4 +199,30 @@ def _render_contexts(sessions: tuple[Any, ...]) -> None:
         if name:
             st.caption(name)
         st.write(getattr(ctx, "context", "") or getattr(text, "text", ""))
+        if text is not None:
+            _render_images(images_of_text(text))
         st.divider()
+
+
+def _render_cited_images(groups: list[ChunkImages]) -> None:
+    """Padrão IPEIA (PAD-03): figuras, tabelas e fórmulas dos trechos citados."""
+    if not groups:
+        return
+    st.markdown("#### Imagens dos trechos citados")
+    for group in groups:
+        st.caption(group.title)
+        _render_images(group)
+
+
+def _render_images(group: ChunkImages) -> None:
+    if group.images:
+        st.image(
+            [str(i.path) for i in group.images],
+            caption=[f"{i.kind}: {i.path.name}" for i in group.images],
+            width=420,
+        )
+    if group.missing:
+        st.warning(
+            f"{len(group.missing)} imagem(ns) deste trecho não foram encontradas no disco "
+            f"(ex.: {group.missing[0]}). O pacote do Indexador foi movido ou apagado?"
+        )

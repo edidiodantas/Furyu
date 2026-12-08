@@ -6,7 +6,9 @@ Não conhece Streamlit nem rede. Recebe o repositório, o objeto `Docs` e as
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import copy
+from collections.abc import Awaitable, Callable, Sequence
+from dataclasses import dataclass, replace
 from enum import Enum
 from pathlib import Path
 from typing import Any
@@ -15,6 +17,15 @@ from ipeia_academico.abnt import BibReference, BibReferenceError, build_referenc
 from ipeia_academico.citations import FormattedAnswer, format_answer, sources_from_contexts
 from ipeia_academico.export import extract_answer_text
 from ipeia_academico.library import LibraryRepository, ManifestEntry, StoredFile
+from ipeia_academico.ready_chunks import (
+    ImportSummary,
+    ReadyDocument,
+    group_documents,
+    import_documents,
+    read_jsonl,
+)
+
+ReadyImporter = Callable[[Any, Sequence[ReadyDocument], Any], Awaitable[ImportSummary]]
 
 MIN_QUESTION_CHARS = 3
 MAX_QUESTION_CHARS = 2000
@@ -69,11 +80,16 @@ class ResearchService:
         settings: Any,
         *,
         citation_uppercase: bool = False,
+        rechunker: Any = None,
+        ready_importer: ReadyImporter = import_documents,
     ) -> None:
         self._repo = repository
         self._docs = docs
         self._settings = settings
         self._citation_uppercase = citation_uppercase
+        # Padrão IPEIA (PAD-02): refaz os trechos do PaperQA2 em até 512 tokens do bge-m3.
+        self._rechunker = rechunker
+        self._ready_importer = ready_importer
 
     @property
     def docs(self) -> Any:
@@ -110,9 +126,16 @@ class ResearchService:
             entry = manifest[sha256]
             return IndexResult(IndexOutcome.ALREADY_INDEXED, entry.filename, entry.docname)
 
+        rechunker = self._rechunker
+        add_settings = rechunker.add_settings(self._settings) if rechunker else self._settings
+        docname = None
         try:
-            docname = await self._docs.aadd(str(path), settings=self._settings)
+            docname = await self._docs.aadd(str(path), settings=add_settings)
+            if docname is not None and rechunker is not None:
+                await rechunker.rechunk(self._docs, docname, self._settings)
         except Exception:
+            if docname is not None:
+                self._docs.delete(docname=docname)  # não deixa no índice trecho sem embedding
             path.unlink(missing_ok=True)
             raise
 
@@ -124,6 +147,29 @@ class ResearchService:
         self._repo.save_docs(self._docs)
         self._repo.save_manifest(manifest)
         return IndexResult(IndexOutcome.ADDED, path.name, docname)
+
+    async def import_ready_chunks(self, jsonl_path: Path) -> ImportSummary:
+        """Importa os trechos prontos do Indexador RAG sem recortar (PAD-04/05).
+
+        Trabalha numa cópia do acervo: se algo falhar no meio, o acervo fica como estava.
+        """
+        documents = group_documents(read_jsonl(jsonl_path))
+        work = copy.deepcopy(self._docs)
+        summary = await self._ready_importer(work, documents, self._settings)
+        manifest = self._repo.load_manifest()
+        source = f"indexador:{jsonl_path}"
+        for document in documents:
+            filename = Path(document.source_file).name or document.document_name
+            docname = summary.docnames.get(document.document_id, document.document_name)
+            entry = self._repo.new_entry(filename, docname, source)
+            previous = manifest.get(document.dockey)
+            if previous is not None and previous.reference:  # mantém os dados ABNT já informados
+                entry = replace(entry, reference=previous.reference)
+            manifest[document.dockey] = entry
+        self._repo.save_docs(work)
+        self._repo.save_manifest(manifest)
+        self._docs = work
+        return summary
 
     async def ask(self, question: str, language: str, *, settings: Any = None) -> AnswerResult:
         if not self.has_documents():
