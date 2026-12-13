@@ -28,6 +28,7 @@ RUN pip install --no-cache-dir --upgrade pip \
 COPY app.py docker/entrypoint.sh ./
 COPY ipeia_academico ./ipeia_academico
 COPY assets ./assets
+COPY perfis ./perfis
 COPY .streamlit ./.streamlit
 RUN chmod +x /app/entrypoint.sh \
     && mkdir -p /app/documentos /app/.pqa /app/.cache/hf

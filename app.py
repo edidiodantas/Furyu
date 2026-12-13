@@ -28,6 +28,7 @@ from ipeia_academico.library import (
 from ipeia_academico.llm_health import check_llm
 from ipeia_academico.llm_settings import build_settings, settings_for_mode
 from ipeia_academico.ollama_health import OllamaHealth
+from ipeia_academico.profile_store import load_profile
 from ipeia_academico.research_service import IndexOutcome, ResearchService
 from ipeia_academico.search import (
     SOURCE_LABELS,
@@ -41,6 +42,7 @@ from ipeia_academico.search.capes import capes_search_url, capes_title_url
 from ipeia_academico.ui import writing_modes
 from ipeia_academico.ui.reference_form import render_reference_form
 from ipeia_academico.ui_helpers import escape_markdown, hit_button_key
+from ipeia_academico.writing_profile import ProfileError, WritingProfile
 from ipeia_academico.writing_service import AcademicWriter
 
 ROOT = Path(__file__).resolve().parent
@@ -83,9 +85,15 @@ def get_service(_config: AppConfig) -> ResearchService:
     )
 
 
-def make_writer(config: AppConfig, service: ResearchService) -> AcademicWriter:
+@st.cache_resource
+def get_profile(_config: AppConfig) -> WritingProfile:
+    """Perfil de escrita (WRITING_PROFILE). Lido uma vez; reinicie o app após editar."""
+    return load_profile(_config.profiles_dir, _config.writing_profile)
+
+
+def make_writer(config: AppConfig, service: ResearchService, profile: WritingProfile) -> AcademicWriter:
     base = build_settings(config)
-    return AcademicWriter(service, lambda mode: settings_for_mode(base, config, mode))
+    return AcademicWriter(service, lambda mode: settings_for_mode(base, config, mode, profile), profile)
 
 
 @st.cache_data(ttl=30, show_spinner=False)
@@ -365,10 +373,17 @@ def main() -> None:
         render_broken_library(config, exc)
         st.stop()
 
+    try:
+        profile = get_profile(config)
+    except ProfileError as exc:
+        st.error(f"Erro no perfil de escrita: {exc}")
+        st.stop()
+
     render_sidebar(config, service)
     render_upload(service, health.ok)
     render_search(config, service, health.ok)
-    writing_modes.render_modes(config, service, make_writer(config, service), health.ok, get_loop().run)
+    writer = make_writer(config, service, profile)
+    writing_modes.render_modes(config, service, writer, health.ok, get_loop().run)
     writing_modes.render_result(config)
 
 

@@ -14,8 +14,10 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
+from ipeia_academico.profile_store import DEFAULT_PROFILE_NAME, validate_profile_name
 from ipeia_academico.providers import Provider, UnknownProviderError, get_provider, litellm_model_name
 from ipeia_academico.search.sources import DEFAULT_SOURCES, UnknownSourceError, normalize_sources
+from ipeia_academico.writing_profile import ProfileError
 
 DEFAULT_PROVIDER = "ollama"
 DEFAULT_OLLAMA_MODEL = "qwen3.5:4b"
@@ -56,6 +58,8 @@ class AppConfig:
     openalex_api_key: str = ""
     core_api_key: str = ""
     search_sources: tuple[str, ...] = DEFAULT_SOURCES
+    writing_profile: str = DEFAULT_PROFILE_NAME
+    profiles_dir: Path = Path("perfis")
 
     @property
     def llm_name(self) -> str:
@@ -205,7 +209,17 @@ def load_config(env: Mapping[str, str], root: Path) -> AppConfig:
         openalex_api_key=_get(env, "OPENALEX_API_KEY"),
         core_api_key=_get(env, "CORE_API_KEY"),
         search_sources=_search_sources(env),
+        writing_profile=_writing_profile(env),
+        profiles_dir=_resolve_path(_get(env, "PROFILES_DIR", "./perfis"), root),
     )
+
+
+def _writing_profile(env: Mapping[str, str]) -> str:
+    """WRITING_PROFILE=padrao (nome do arquivo em perfis/, sem .toml)."""
+    try:
+        return validate_profile_name(_get(env, "WRITING_PROFILE", DEFAULT_PROFILE_NAME))
+    except ProfileError as exc:
+        raise ConfigError(f"WRITING_PROFILE: {exc}") from exc
 
 
 def _search_sources(env: Mapping[str, str]) -> tuple[str, ...]:

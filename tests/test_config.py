@@ -150,3 +150,17 @@ def test_citation_uppercase(raw, expected):
 def test_citation_uppercase_invalido():
     with pytest.raises(ConfigError, match="CITATION_UPPERCASE"):
         load_config({"CITATION_UPPERCASE": "talvez"}, Path("/x"))
+
+
+def test_writing_profile_padrao_e_pasta():
+    cfg = load_config({}, Path("/x"))
+    assert cfg.writing_profile == "padrao"
+    assert cfg.profiles_dir == Path("/x/perfis")
+    cfg = load_config({"WRITING_PROFILE": "edidio", "PROFILES_DIR": "/p"}, Path("/x"))
+    assert (cfg.writing_profile, cfg.profiles_dir) == ("edidio", Path("/p"))
+
+
+@pytest.mark.parametrize("raw", ["../segredo", "Meu Perfil", "a/b"])
+def test_writing_profile_invalido(raw):
+    with pytest.raises(ConfigError, match="WRITING_PROFILE"):
+        load_config({"WRITING_PROFILE": raw}, Path("/x"))

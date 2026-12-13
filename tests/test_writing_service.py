@@ -102,3 +102,15 @@ def test_texto_academico_com_acervo_vazio(tmp_path):
     writer, _, _ = setup(tmp_path, with_doc=False)
     with pytest.raises(WritingInputError, match="vazio"):
         writer.plan_text("Avaliação formativa na escola", "")
+
+
+def test_secoes_padrao_vem_do_perfil(tmp_path):
+    from ipeia_academico.writing_profile import WritingProfile
+
+    _, main, _ = setup(tmp_path)
+    service = ResearchService(LibraryRepository(tmp_path / "acervo", tmp_path / "docs", FakeDocs), main,
+                              settings="BASE")
+    profile = WritingProfile(name="P", instructions="estilo", default_sections=("Resumo", "Análise"))
+    writer = AcademicWriter(service, lambda mode: "S", profile)
+    assert writer.profile is profile
+    assert writer.plan_text("Avaliação formativa na escola", "")[1] == ["Resumo", "Análise"]

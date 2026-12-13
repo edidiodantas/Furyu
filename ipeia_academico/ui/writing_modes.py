@@ -9,12 +9,12 @@ from typing import Any
 
 import streamlit as st
 
-from ipeia_academico.academic_prompts import DEFAULT_SECTIONS, Mode, WritingInputError
+from ipeia_academico.academic_prompts import Mode, WritingInputError
 from ipeia_academico.citations import FormattedAnswer
 from ipeia_academico.config import AppConfig
 from ipeia_academico.export import document_to_markdown
 from ipeia_academico.research_service import QuestionError, ResearchService
-from ipeia_academico.ui_helpers import format_score
+from ipeia_academico.ui_helpers import escape_markdown, format_score
 from ipeia_academico.writing_service import AcademicWriter
 
 RunAsync = Callable[[Coroutine[Any, Any, Any]], Any]
@@ -96,9 +96,15 @@ def _academic_text(config: AppConfig, writer: AcademicWriter, enabled: bool, run
         "Tema e objetivo do texto",
         placeholder="Ex.: Avaliação formativa no ensino fundamental: conceitos e desafios.",
     )
+    profile = writer.profile
     sections = st.text_area(
-        "Seções (uma por linha)", value="\n".join(DEFAULT_SECTIONS), height=110,
+        "Seções (uma por linha)", value="\n".join(profile.default_sections), height=110,
         help="Cada seção é escrita com uma busca própria no acervo. Mais seções = mais tempo.",
+    )
+    st.caption(
+        f"Estilo: **{escape_markdown(profile.name)}** (cerca de {profile.section_words} palavras por seção). "
+        "Para mudar, edite ou crie um perfil em perfis/ e ajuste WRITING_PROFILE no .env. "
+        "Citações e referências seguem sempre a ABNT."
     )
     st.caption("Cada seção leva o tempo de uma pergunta. Com IA local, pode levar vários minutos.")
     if st.button("Escrever texto", type="primary", disabled=not (enabled and theme.strip())):

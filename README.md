@@ -54,6 +54,8 @@ ipeia_academico/
   research_service.py       Regra de negócio: indexar, perguntar e guardar referências
   writing_service.py        Modos de escrita: resumo de documento e texto por seções
   academic_prompts.py       Instruções em português acadêmico e parâmetros de cada modo
+  writing_profile.py        Perfil de escrita do Texto acadêmico: validação (funções puras)
+  profile_store.py          Lê os perfis de perfis/*.toml
   abnt.py                   Referências e citações ABNT (funções puras)
   citations.py              Troca as chaves do PaperQA2 por (Sobrenome, ano, p. X)
   ui/                       Telas: modos de escrita e formulário da referência
@@ -72,6 +74,7 @@ ipeia_academico/
     service.py              Fontes em paralelo + mescla + Unpaywall
   export.py                 Exporta o resultado para Markdown
   ui_helpers.py             Funções puras da interface
+perfis/                     Perfis de escrita (padrao.toml é o padrão)
 tests/                      Testes unitários (pytest), sem rede e sem Ollama
 docs/                       Requisitos e análise técnica
 scripts/, *.bat, docker/    Instalação e execução
@@ -97,6 +100,14 @@ Na seção 3 da tela há três modos:
 | **Texto acadêmico** | Texto com as seções que você escolher (padrão: Introdução, Desenvolvimento, Considerações finais) | Uma busca própria para cada seção |
 
 As instruções da IA pedem português do Brasil, norma culta e linguagem impessoal, sem inventar dados.
+
+**Perfil de escrita (estilo do Texto acadêmico).** O estilo do modo *Texto acadêmico* vem de um arquivo em `perfis/`, sem mexer no código:
+
+1. Copie `perfis/padrao.toml` para `perfis/<seu-nome>.toml` (letras minúsculas, números, `-` ou `_`).
+2. Ajuste `instrucoes` (como escrever), `exemplos` (até 3 parágrafos seus, para a IA imitar), `palavras_por_secao` e `secoes_padrao`.
+3. No `.env`, coloque `WRITING_PROFILE=<seu-nome>` e reinicie o app.
+
+O perfil muda **só o estilo**. Citações e referências seguem sempre a ABNT: o app recusa um perfil com campos desconhecidos, com instruções sobre citação, referência, ABNT ou NBR, ou com exemplos que tenham citações (Autor, ano). As regras de citação ficam fixas no fim das instruções da IA, e quem formata a ABNT continua sendo o código. Os modos Pergunta e Resumo não usam o perfil.
 
 **Citações e referências.** Em *Dados da referência (ABNT)* (seção 1) você informa autor, título, ano, editora ou periódico de cada documento. Com isso, o app troca as marcas de citação da IA por **(Silva, 2020, p. 15)** e monta a lista de **REFERÊNCIAS** em ordem alfabética. Quem formata é o código, não a IA, então o formato sai certo mesmo com modelo pequeno. PDFs baixados pela busca já vêm com os dados do catálogo, para você conferir.
 
