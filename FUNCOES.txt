@@ -14,30 +14,35 @@ Nao usa OpenAI. A leitura dos arquivos e no seu PC.
 O ACERVO FICA SALVO EM DISCO: fechar a aba ou reiniciar o PC nao apaga o indice.
 
 
-BARRA SUPERIOR (status)
------------------------
-Linha cinza: modelo, embeddings e endereco do Ollama.
-Faixa verde:    Ollama ok e o modelo do .env esta instalado.
-Faixa vermelha: Ollama desligado ou modelo errado.
+TOPO DA TELA
+------------
+Logo IPeia, nome do programa e uma etiqueta de status:
+  verde    "IA pronta · N documentos"
+  vermelha "IA indisponivel" (Ollama desligado ou modelo errado). Nesse caso
+           aparece tambem uma faixa vermelha com o motivo.
   -> abra o Ollama e rode:  ollama pull qwen3.5:4b
 A checagem e refeita a cada 30 segundos.
 
+BOTAO "Configuracoes" (canto superior direito)
+  Abre uma janela com tudo o que e tecnico, em abas:
+  - Motor de IA: provedor, modelo, servidor, embeddings, trechos, idioma
+    (e o aviso de privacidade se a IA estiver na nuvem).
+  - Fontes de busca: fontes ligadas, e-mail do Unpaywall, chaves (so diz se
+    estao preenchidas; nunca mostra a chave).
+  - Perfil de escrita: perfil em uso, palavras por secao, secoes padrao.
+  - Acervo: pastas, "Importar trechos prontos" (Indexador RAG) e
+    "Apagar indice" (com a caixa de confirmacao; os arquivos em documentos/ ficam).
+  - Status tecnico: mensagem completa da checagem do Ollama.
+  Por enquanto a janela so MOSTRA a configuracao: para mudar, edite o .env
+  e reinicie o programa.
 
-BARRA LATERAL — Acervo
-----------------------
-- Quantos documentos estao indexados e "Ver documentos" (lista).
-- Modelo, pasta dos arquivos, pasta do indice e idioma das respostas.
-
-BOTAO "Limpar resposta"
-  Some com a ultima resposta e os resultados de busca. NAO mexe no acervo.
-
-CAIXA "Quero apagar o indice do acervo" + BOTAO "Apagar indice"
-  Apaga o indice (embeddings e metadados). Os arquivos em documentos/ ficam.
-  Depois disso e preciso reenviar os documentos para indexar de novo.
+ABAS DA TELA PRINCIPAL
+  "Perguntar e escrever" (abre primeiro), "Buscar artigos" e "Meus documentos".
 
 
-1. ENVIAR DOCUMENTOS (ARTIGOS E LIVROS)
----------------------------------------
+ABA "MEUS DOCUMENTOS": ENVIAR ARTIGOS E LIVROS
+---------------------------------------------
+"Documentos no acervo (N)" abre a lista do que ja esta indexado.
 Aceita PDF, TXT, MD e HTML, varios de uma vez, ate 200 MB cada.
 O que acontece:
   1. Confere formato, tamanho e se o PDF e PDF de verdade
@@ -49,8 +54,10 @@ Arquivo que falhou nao e reprocessado sozinho; recarregue a pagina para tentar d
 EPUB e DOCX nao sao aceitos: converta para PDF ou TXT (ex.: Calibre, LibreOffice).
 
 
-2. BUSCAR ARTIGOS (ACESSO ABERTO)
----------------------------------
+ABA "BUSCAR ARTIGOS" (ACESSO ABERTO)
+-----------------------------------
+Digite o tema e tecle Enter ou clique em Buscar. O resumo de cada artigo
+fica recolhido em "Resumo do artigo".
 Todas as fontes ao mesmo tempo, com os resultados mesclados (sem repetidos):
 Oasisbr (IBICT), OpenAlex, CORE, arXiv, Semantic Scholar e Crossref.
 Escolha as fontes em SEARCH_SOURCES no .env (vazio = todas).
@@ -67,15 +74,16 @@ Botao "Baixar PDF aberto e indexar": baixa o PDF legal e adiciona ao acervo.
 Paywall: o programa NAO baixa.
 
 
-3. PERGUNTA
------------
+ABA "PERGUNTAR E ESCREVER": PERGUNTA
+-----------------------------------
 Escreva em portugues. A IA e instruida a responder no idioma do .env (ANSWER_LANGUAGE).
 O botao "Perguntar" fica desligado se o acervo estiver vazio, a caixa vazia
 ou o Ollama fora do ar. Pode levar 1 a 3 minutos (mais na 1a vez).
 
 
-4. RESPOSTA
------------
+RESULTADO
+---------
+Botao "Limpar" ao lado do titulo some com o resultado. NAO mexe no acervo.
 Texto da resposta com citacoes.
 BOTAO "Baixar resposta (.md)": salva pergunta, resposta e referencias em Markdown,
   para colar no seu texto. CONFIRA CADA CITACAO NO DOCUMENTO ORIGINAL.

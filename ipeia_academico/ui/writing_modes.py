@@ -59,13 +59,13 @@ def render_modes(
     llm_ok: bool,
     run: RunAsync,
 ) -> None:
-    st.subheader("3. Pergunta, resumo ou texto")
-    mode = st.radio(
-        "O que você quer?", options=list(Mode), format_func=_MODE_LABELS.get, horizontal=True
+    mode = st.segmented_control(
+        "O que você quer?", options=list(Mode), format_func=_MODE_LABELS.get,
+        default=Mode.QUESTION, required=True, key="writing_mode", label_visibility="collapsed",
     )
     has_docs = service.has_documents()
     if not has_docs:
-        st.info("O acervo está vazio. Envie ou baixe documentos acima.")
+        st.info("O acervo está vazio. Envie arquivos em **Meus documentos** ou baixe em **Buscar artigos**.")
     if mode is Mode.QUESTION:
         _question(config, service, llm_ok and has_docs, run)
     elif mode is Mode.SUMMARY:
@@ -87,8 +87,10 @@ def _summary(
     config: AppConfig, service: ResearchService, writer: AcademicWriter, enabled: bool, run: RunAsync
 ) -> None:
     names = [e.docname for _, e in service.list_entries()]
-    docname = st.selectbox("Documento a resumir", options=names, disabled=not names)
-    st.caption("O resumo usa só trechos deste documento: objetivo, método, resultados e conclusões.")
+    docname = st.selectbox(
+        "Documento a resumir", options=names, disabled=not names,
+        help="O resumo usa só trechos deste documento: objetivo, método, resultados e conclusões.",
+    )
     if st.button("Resumir", type="primary", disabled=not (enabled and docname)):
         _execute(
             config, Mode.SUMMARY, f"Resumo de {docname}",
@@ -102,16 +104,13 @@ def _academic_text(config: AppConfig, writer: AcademicWriter, enabled: bool, run
         placeholder="Ex.: Avaliação formativa no ensino fundamental: conceitos e desafios.",
     )
     profile = writer.profile
-    sections = st.text_area(
-        "Seções (uma por linha)", value="\n".join(profile.default_sections), height=110,
-        help="Cada seção é escrita com uma busca própria no acervo. Mais seções = mais tempo.",
-    )
-    st.caption(
-        f"Estilo: **{escape_markdown(profile.name)}** (cerca de {profile.section_words} palavras por seção). "
-        "Para mudar, edite ou crie um perfil em perfis/ e ajuste WRITING_PROFILE no .env. "
-        "Citações e referências seguem sempre a ABNT."
-    )
-    st.caption("Cada seção leva o tempo de uma pergunta. Com IA local, pode levar vários minutos.")
+    with st.expander(f"Seções do texto ({len(profile.default_sections)})"):
+        sections = st.text_area(
+            "Seções (uma por linha)", value="\n".join(profile.default_sections), height=110,
+            help="Cada seção é escrita com uma busca própria no acervo e leva o tempo de uma "
+            "pergunta. Mais seções = mais tempo.",
+        )
+    st.caption(f"Estilo: {escape_markdown(profile.name)} · citações em ABNT. Detalhes em Configurações.")
     if st.button("Escrever texto", type="primary", disabled=not (enabled and theme.strip())):
         _write_sections(config, writer, theme, sections, run)
 
@@ -171,7 +170,13 @@ def render_result(config: AppConfig, get_checker: Callable[[], SourceChecker], r
     shown: ShownResult | None = st.session_state.get("last_result")
     if shown is None:
         return
-    st.subheader("4. Resultado")
+    title_col, clear_col = st.columns([4, 1], vertical_alignment="center")
+    with title_col:
+        st.subheader("Resultado")
+    with clear_col:
+        if st.button("Limpar", icon=":material/close:", use_container_width=True, key="clear_result"):
+            clear_result()
+            st.rerun()
     formatted = shown.formatted
     st.markdown(formatted.text)
     _render_cited_images(cited_images(shown.sessions))

@@ -255,7 +255,7 @@ class LibraryRepository:
         except (OSError, pickle.UnpicklingError, EOFError, AttributeError, ImportError) as exc:
             raise LibraryError(
                 f"Índice do acervo ilegível ({self.docs_path}): {exc}. "
-                "Se você atualizou o PaperQA2, apague o acervo pela barra lateral e reindexe."
+                "Se você atualizou o PaperQA2, apague o índice em Configurações › Acervo e reindexe."
             ) from exc
 
     def save_docs(self, docs: Any) -> None:
