@@ -65,6 +65,7 @@ ipeia_academico/
     arxiv.py                arXiv (preprints; respeita 1 pedido a cada 3 s)
     sources.py              Registro das fontes (SEARCH_SOURCES no .env)
     merge.py                Mescla e remove duplicados (funções puras)
+    capes.py                Links de busca no Portal CAPES (só monta a URL; não acessa o portal)
     unpaywall.py            PDF aberto pelo DOI
     download.py             Download com limite de tamanho e checagem %PDF
     parsing.py              Extração de metadados e link SciELO por coleção (funções puras)

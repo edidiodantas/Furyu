@@ -37,6 +37,7 @@ from ipeia_academico.search import (
     safe_pdf_filename,
     search_academic,
 )
+from ipeia_academico.search.capes import capes_search_url, capes_title_url
 from ipeia_academico.ui import writing_modes
 from ipeia_academico.ui.reference_form import render_reference_form
 from ipeia_academico.ui_helpers import escape_markdown, hit_button_key
@@ -240,6 +241,7 @@ def render_search(config: AppConfig, service: ResearchService, llm_ok: bool) -> 
             if not st.session_state.search_hits:
                 st.info("Nenhum artigo encontrado. Tente outras palavras.")
 
+    _render_capes_link(query)
     hits = st.session_state.search_hits
     if not hits:
         return
@@ -258,13 +260,33 @@ def render_search(config: AppConfig, service: ResearchService, llm_ok: bool) -> 
             if hit.abstract:
                 st.write(hit.abstract)
             if not hit.has_open_pdf:
-                st.caption("Sem PDF aberto. Baixe no site da revista e use Enviar documentos.")
+                st.caption(
+                    "Sem PDF aberto. Baixe no site da revista ou pelo Portal CAPES "
+                    "(com o login da sua instituição) e use Enviar documentos."
+                )
+            title_url = capes_title_url(hit.title)
+            if title_url:
+                st.link_button(
+                    "Procurar no Portal CAPES", title_url, key=f"capes-{hit_button_key(i, hit)}"
+                )
             if st.button(
                 "Baixar PDF aberto e indexar",
                 key=hit_button_key(i, hit),
                 disabled=not (llm_ok and hit.has_open_pdf),
             ):
                 _download_and_index(config, service, hit)
+
+
+def _render_capes_link(query: str) -> None:
+    """Só abre a busca no navegador: o app não acessa o portal (normas CAPES, §3.8)."""
+    url = capes_search_url(query)
+    if not url:
+        return
+    st.link_button("Abrir esta busca no Portal de Periódicos CAPES", url)
+    st.caption(
+        "Abre no seu navegador. Entre pelo **Acesso CAFe** com a conta da sua instituição "
+        "para ver o conteúdo assinado. O programa não acessa nem baixa nada do portal."
+    )
 
 
 def _download_and_index(config: AppConfig, service: ResearchService, hit) -> None:
