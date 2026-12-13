@@ -57,6 +57,10 @@ Escolha as fontes em SEARCH_SOURCES no .env (vazio = todas).
 OpenAlex: coloque OPENALEX_API_KEY (gratis) no .env; sem ela a cota e pequena.
 CORE: CORE_API_KEY e opcional (sem ela ha limite de buscas).
 PDF da SciELO: montado no site da colecao do artigo (Brasil, Mexico, Chile...).
+Portal CAPES: botoes "Abrir esta busca no Portal de Periodicos CAPES" e
+"Procurar no Portal CAPES" (por titulo) abrem a busca no SEU navegador.
+Entre pelo Acesso CAFe com a conta da sua instituicao. O programa nao acessa,
+nao faz login e nao baixa nada do portal (normas CAPES, item 3.8).
 Unpaywall so para achar PDF livre pelo DOI (precisa de CONTACT_EMAIL real no .env).
 Se um catalogo falhar, a busca continua nos outros e mostra um aviso.
 Botao "Baixar PDF aberto e indexar": baixa o PDF legal e adiciona ao acervo.

@@ -70,6 +70,7 @@ Ajudar uma pessoa pesquisadora a **pesquisar, ler e escrever textos acadêmicos*
 | RF-14 | Baixar o PDF aberto e indexá-lo com um clique, com limite de 40 MB e checagem `%PDF` | Alta | Implementado |
 | RF-15 | Continuar a busca e mostrar um aviso quando um catálogo ou o Unpaywall falhar | Alta | Implementado |
 | RF-16 | Não baixar conteúdo com paywall | Alta | Implementado (só usa links de acesso aberto) |
+| RF-16a | Abrir no navegador do usuário a busca do Portal de Periódicos CAPES já preenchida (termos e título de cada resultado), sem acessar o portal pelo programa (normas CAPES §3.8) | Média | Implementado |
 | RF-17 | Filtrar a busca por ano, tipo (artigo, tese, livro) e idioma | Baixa | Proposto |
 
 ### 2.3 Perguntas e respostas
@@ -290,6 +291,7 @@ As dependências seguem num só sentido (UI → serviço → dados/integrações
 | RF-05 | `library.save_docs` / `load_docs` | `tests/test_library.py`, `tests/test_library_paperqa.py` |
 | RF-11, RF-15 | `search/service.search_academic`, `search/sources.py`, `search/merge.py` | `tests/test_academic_search.py`, `tests/test_search_sources.py` |
 | RF-13 | `search/unpaywall.py`, `search/service.scielo_fallback_url` | `tests/test_academic_search.py`, `tests/test_search_sources.py` |
+| RF-16a | `search/capes.capes_search_url`, `capes_title_url` | `tests/test_capes_links.py` |
 | RF-14 | `search/download.download_pdf` | `tests/test_academic_search.py` |
 | RF-19, RF-20 | `research_service.build_question` | `tests/test_research_service.py` |
 | RF-22 | `export.answer_to_markdown`, `export.document_to_markdown` | `tests/test_export_and_ui.py` |
