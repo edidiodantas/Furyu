@@ -13,7 +13,7 @@ def _header_app():
 
     logo = Path("assets/logo-ipeia.png")
     render_header("IPeia Acadêmico", logo, StatusChip(True, "IA pronta · 2 documentos"),
-                  lambda: st.session_state.update(aberto=True))
+                  "Pesquisa acadêmica", lambda: st.session_state.update(aberto=True))
 
 
 def test_topo_tem_botao_configuracoes_e_status():
@@ -82,3 +82,11 @@ def test_resultado_enxuto_mantem_botoes_capes_e_resumo_recolhido():
     assert no_pdf.disabled
     # Autores, revista, fonte e DOI numa linha só (escapados para Markdown).
     assert any("openalex · DOI: 10" in c.value and "Silva, A" in c.value for c in at.caption)
+
+
+def test_titulo_da_marca_em_duas_cores_e_escapado():
+    from ipeia_academico.ui.header import title_html
+
+    assert title_html("IPeia Acadêmico") == 'IPeia <span class="accent">Acadêmico</span>'
+    assert title_html("IPeia") == "IPeia"
+    assert "<script>" not in title_html("IPeia <script>")
