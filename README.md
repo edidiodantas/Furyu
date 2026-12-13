@@ -54,6 +54,10 @@ ipeia_academico/
   research_service.py       Regra de negócio: indexar, perguntar e guardar referências
   writing_service.py        Modos de escrita: resumo de documento e texto por seções
   academic_prompts.py       Instruções em português acadêmico e parâmetros de cada modo
+  writing_profile.py        Perfil de escrita do Texto acadêmico: validação (funções puras)
+  source_check.py           Conferir fontes: frase citada x trecho do documento (funções puras)
+  source_check_service.py   Conferir fontes: junta frases, trechos e embeddings
+  profile_store.py          Lê os perfis de perfis/*.toml
   abnt.py                   Referências e citações ABNT (funções puras)
   citations.py              Troca as chaves do PaperQA2 por (Sobrenome, ano, p. X)
   ui/                       Telas: modos de escrita e formulário da referência
@@ -72,6 +76,7 @@ ipeia_academico/
     service.py              Fontes em paralelo + mescla + Unpaywall
   export.py                 Exporta o resultado para Markdown
   ui_helpers.py             Funções puras da interface
+perfis/                     Perfis de escrita (padrao.toml é o padrão)
 tests/                      Testes unitários (pytest), sem rede e sem Ollama
 docs/                       Requisitos e análise técnica
 scripts/, *.bat, docker/    Instalação e execução
@@ -98,12 +103,22 @@ Na seção 3 da tela há três modos:
 
 As instruções da IA pedem português do Brasil, norma culta e linguagem impessoal, sem inventar dados.
 
+**Perfil de escrita (estilo do Texto acadêmico).** O estilo do modo *Texto acadêmico* vem de um arquivo em `perfis/`, sem mexer no código:
+
+1. Copie `perfis/padrao.toml` para `perfis/<seu-nome>.toml` (letras minúsculas, números, `-` ou `_`).
+2. Ajuste `instrucoes` (como escrever), `exemplos` (até 3 parágrafos seus, para a IA imitar), `palavras_por_secao` e `secoes_padrao`.
+3. No `.env`, coloque `WRITING_PROFILE=<seu-nome>` e reinicie o app.
+
+O perfil muda **só o estilo**. Citações e referências seguem sempre a ABNT: o app recusa um perfil com campos desconhecidos, com instruções sobre citação, referência, ABNT ou NBR, ou com exemplos que tenham citações (Autor, ano). As regras de citação ficam fixas no fim das instruções da IA, e quem formata a ABNT continua sendo o código. Os modos Pergunta e Resumo não usam o perfil.
+
 **Citações e referências.** Em *Dados da referência (ABNT)* (seção 1) você informa autor, título, ano, editora ou periódico de cada documento. Com isso, o app troca as marcas de citação da IA por **(Silva, 2020, p. 15)** e monta a lista de **REFERÊNCIAS** em ordem alfabética. Quem formata é o código, não a IA, então o formato sai certo mesmo com modelo pequeno. PDFs baixados pela busca já vêm com os dados do catálogo, para você conferir.
 
 - A citação segue a NBR 10520:2023, que usa o sobrenome em maiúsculas e minúsculas. Se a sua instituição ainda pede (SILVA, 2020), use `CITATION_UPPERCASE=true` no `.env`.
 - Documento sem dados preenchidos aparece com o nome interno e com o aviso "[dados ABNT não preenchidos]".
 - Arquivos `.txt`, `.md` e `.html` não têm página, então a citação sai sem "p.".
 - **Revise sempre.** O formato das referências segue a NBR 6023:2018 nos casos mais comuns (livro, artigo e documento on-line). A IA pode citar o trecho errado, então confira as páginas no original.
+
+**Conferir fontes.** Depois de gerar uma resposta, um resumo ou um texto acadêmico, o botão *Conferir fontes* mostra, para cada frase com citação, o trecho do documento anexado que a sustenta (documento e página; arquivos .txt e .md não têm página) e a semelhança entre a frase e o trecho. As frases ficam marcadas como ✅ sustentada, 🟡 parcial, 🔴 fraca ou ⛔ fonte inexistente (a IA inventou a marca de citação). A semelhança é calculada com o mesmo modelo de embedding do acervo; é um **indicador**, não uma prova, e os limites (`SOURCE_CHECK_SUPPORTED`, `SOURCE_CHECK_PARTIAL` no `.env`) ainda não foram calibrados. A conferência só lê: não muda o texto, as citações nem as referências. Dá para baixar o resultado em .md.
 
 Não é preciso anexar as normas da ABNT ao acervo: tudo o que está no acervo vira fonte de citação.
 
@@ -123,7 +138,9 @@ O motor de IA é trocável **só pelo `.env`**, sem mexer no código (regra obri
 Outras opções no `.env`:
 
 - `SUMMARY_LLM_MODEL`: um modelo mais barato só para resumir os trechos.
-- `EMBEDDING_MODEL`: o padrão é `st-*`, local. `ollama/bge-m3` também roda local e é multilíngue, bom para português. Se trocar o embedding, o app pede para reindexar.
+- `EMBEDDING_MODEL`: o padrão é `st-BAAI/bge-m3` (Padrão IPEIA), local e multilíngue. `ollama/bge-m3` é o mesmo modelo via Ollama. Se trocar o embedding, o app pede para reindexar. Para rodar sem internet, aponte `HF_HOME` para o cache onde o bge-m3 já está e use `HF_HUB_OFFLINE=1`.
+- `CHUNK_TOKENS` e `CHUNK_OVERLAP_TOKENS`: os documentos enviados são recortados em trechos de até 512 tokens do bge-m3, com 64 de sobreposição.
+- `READY_CHUNKS_FILE`: JSONL do Indexador RAG. O botão **Importar trechos prontos**, na barra lateral, põe esses trechos no acervo sem recortar de novo, com as figuras, tabelas e fórmulas, que aparecem junto da resposta.
 - `ANSWER_LENGTH`, `EVIDENCE_K` e `ANSWER_MAX_SOURCES`: com modelos maiores, aumente-os para respostas mais longas e com mais fontes.
 
 **Privacidade:** com um provedor na nuvem, trechos dos documentos e as perguntas são enviados a ele. A tela mostra um aviso quando isso acontece.

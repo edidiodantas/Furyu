@@ -75,3 +75,26 @@ def test_prompts_academicos_e_settings_por_modo(tmp_path):
     assert summary.answer.evidence_k == 15 and "600" in summary.answer.answer_length
     assert base.answer.evidence_k == 8  # a cópia não altera as Settings base
     assert settings_for_mode(base, config, Mode.QUESTION).answer.answer_length == config.answer_length
+
+
+def test_perfil_muda_so_o_estilo_do_texto_academico(tmp_path):
+    from ipeia_academico.academic_prompts import (
+        ABNT_FIXED_RULES,
+        ACADEMIC_QA_PROMPT,
+        ACADEMIC_SYSTEM_PROMPT,
+        Mode,
+    )
+    from ipeia_academico.llm_settings import settings_for_mode
+    from ipeia_academico.writing_profile import WritingProfile
+
+    config = load_config({"PDF_DIR": str(tmp_path), "PQA_HOME": str(tmp_path / "pqa")}, Path("/x"))
+    base = build_settings(config)
+    profile = WritingProfile(name="P", instructions="Escreva em tom didático.", section_words=700)
+
+    text = settings_for_mode(base, config, Mode.ACADEMIC_TEXT, profile)
+    assert "tom didático" in text.prompts.system and text.prompts.system.endswith(ABNT_FIXED_RULES)
+    assert text.prompts.qa == ACADEMIC_QA_PROMPT  # o pedido de chaves de citação nunca muda
+    assert text.answer.answer_length == "cerca de 700 palavras"
+    for mode in (Mode.QUESTION, Mode.SUMMARY):
+        assert settings_for_mode(base, config, mode, profile).prompts.system == ACADEMIC_SYSTEM_PROMPT
+    assert base.prompts.system == ACADEMIC_SYSTEM_PROMPT  # a cópia não altera a base

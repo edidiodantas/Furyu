@@ -150,3 +150,35 @@ def test_citation_uppercase(raw, expected):
 def test_citation_uppercase_invalido():
     with pytest.raises(ConfigError, match="CITATION_UPPERCASE"):
         load_config({"CITATION_UPPERCASE": "talvez"}, Path("/x"))
+
+
+def test_writing_profile_padrao_e_pasta():
+    cfg = load_config({}, Path("/x"))
+    assert cfg.writing_profile == "padrao"
+    assert cfg.profiles_dir == Path("/x/perfis")
+    cfg = load_config({"WRITING_PROFILE": "edidio", "PROFILES_DIR": "/p"}, Path("/x"))
+    assert (cfg.writing_profile, cfg.profiles_dir) == ("edidio", Path("/p"))
+
+
+@pytest.mark.parametrize("raw", ["../segredo", "Meu Perfil", "a/b"])
+def test_writing_profile_invalido(raw):
+    with pytest.raises(ConfigError, match="WRITING_PROFILE"):
+        load_config({"WRITING_PROFILE": raw}, Path("/x"))
+
+
+def test_limites_do_conferir_fontes():
+    cfg = load_config({}, Path("/x"))
+    assert (cfg.source_check_supported, cfg.source_check_partial) == (0.70, 0.55)
+    cfg = load_config({"SOURCE_CHECK_SUPPORTED": "0,8", "SOURCE_CHECK_PARTIAL": "0.6"}, Path("/x"))
+    assert (cfg.source_check_supported, cfg.source_check_partial) == (0.8, 0.6)
+
+
+@pytest.mark.parametrize("env", [
+    {"SOURCE_CHECK_SUPPORTED": "abc"},
+    {"SOURCE_CHECK_SUPPORTED": "1.5"},
+    {"SOURCE_CHECK_PARTIAL": "0"},
+    {"SOURCE_CHECK_SUPPORTED": "0.5", "SOURCE_CHECK_PARTIAL": "0.6"},
+])
+def test_limites_do_conferir_fontes_invalidos(env):
+    with pytest.raises(ConfigError, match="SOURCE_CHECK"):
+        load_config(env, Path("/x"))

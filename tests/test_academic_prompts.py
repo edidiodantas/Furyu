@@ -57,3 +57,27 @@ def test_section_request_traz_plano_e_idioma():
     req = section_request("tema longo o bastante", "Método", ["Introdução", "Método"], "português")
     assert '"Método"' in req and "Introdução; Método" in req
     assert req.endswith("(Responda em português.)")
+
+
+def test_prompt_padrao_nao_mudou():
+    from ipeia_academico.academic_prompts import DEFAULT_STYLE
+
+    assert ACADEMIC_SYSTEM_PROMPT.startswith("Você é um assistente de pesquisa acadêmica. " + DEFAULT_STYLE)
+    assert ACADEMIC_SYSTEM_PROMPT.endswith("diga isso claramente.")
+
+
+def test_prompt_do_texto_traz_estilo_exemplos_e_regras_abnt_por_ultimo():
+    from ipeia_academico.academic_prompts import ABNT_FIXED_RULES, academic_text_system_prompt
+
+    prompt = academic_text_system_prompt("Escreva  em tom didático.", ("Meu parágrafo.",))
+    assert "Escreva em tom didático." in prompt
+    assert "Exemplo 1:\nMeu parágrafo." in prompt
+    assert prompt.endswith(ABNT_FIXED_RULES)  # regras fixas prevalecem sobre o estilo
+    assert prompt.index("tom didático") < prompt.index("não invente")
+    PromptSettings(system=prompt, qa=ACADEMIC_QA_PROMPT)  # aceito pelo PaperQA2
+
+
+def test_palavras_por_secao_e_secoes_padrao_configuraveis():
+    t = mode_params(Mode.ACADEMIC_TEXT, question_length="300", question_evidence_k=5, section_words=650)
+    assert t.answer_length == "cerca de 650 palavras" and t.evidence_k == 12
+    assert parse_sections("", ("A", "B")) == ["A", "B"]

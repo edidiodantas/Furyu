@@ -20,6 +20,7 @@ from ipeia_academico.academic_prompts import (
 )
 from ipeia_academico.citations import FormattedAnswer, merge_references
 from ipeia_academico.research_service import AnswerResult, ResearchService
+from ipeia_academico.writing_profile import DEFAULT_PROFILE, WritingProfile
 
 SettingsForMode = Callable[[Mode], Any]
 
@@ -38,9 +39,19 @@ class AcademicText:
 
 
 class AcademicWriter:
-    def __init__(self, service: ResearchService, settings_for_mode: SettingsForMode) -> None:
+    def __init__(
+        self,
+        service: ResearchService,
+        settings_for_mode: SettingsForMode,
+        profile: WritingProfile = DEFAULT_PROFILE,
+    ) -> None:
         self._service = service
         self._settings_for_mode = settings_for_mode
+        self._profile = profile
+
+    @property
+    def profile(self) -> WritingProfile:
+        return self._profile
 
     async def summarize_document(self, docname: str, language: str) -> AnswerResult:
         """Resumo de UM documento: a busca de trechos fica restrita a ele.
@@ -66,7 +77,7 @@ class AcademicWriter:
     def plan_text(self, theme: str, sections_raw: str) -> tuple[str, list[str]]:
         """Valida o pedido antes de gastar chamadas à IA."""
         theme = validate_theme(theme)
-        sections = parse_sections(sections_raw)
+        sections = parse_sections(sections_raw, self._profile.default_sections)
         if not self._service.has_documents():
             raise WritingInputError("O acervo está vazio. Envie ou baixe documentos primeiro.")
         return theme, sections

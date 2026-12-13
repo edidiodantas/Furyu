@@ -22,9 +22,11 @@ from ipeia_academico.academic_prompts import (
     ACADEMIC_QA_PROMPT,
     ACADEMIC_SYSTEM_PROMPT,
     Mode,
+    academic_text_system_prompt,
     mode_params,
 )
 from ipeia_academico.config import AppConfig
+from ipeia_academico.writing_profile import DEFAULT_PROFILE, WritingProfile
 
 LLM_TIMEOUT_SECONDS = 600
 AGENT_TIMEOUT_SECONDS = 1800.0
@@ -108,12 +110,24 @@ def build_settings(config: AppConfig) -> Settings:
     )
 
 
-def settings_for_mode(base: Settings, config: AppConfig, mode: Mode) -> Settings:
-    """Cópia das Settings com tamanho de resposta e nº de trechos do modo."""
+def settings_for_mode(
+    base: Settings, config: AppConfig, mode: Mode, profile: WritingProfile = DEFAULT_PROFILE
+) -> Settings:
+    """Cópia das Settings com tamanho de resposta e nº de trechos do modo.
+
+    No "Texto acadêmico", o perfil de escrita troca só o prompt de sistema
+    (estilo) e o tamanho por seção. O prompt `qa`, que pede as chaves de
+    citação convertidas para ABNT pelo código, nunca muda.
+    """
     params = mode_params(
-        mode, question_length=config.answer_length, question_evidence_k=config.evidence_k
+        mode,
+        question_length=config.answer_length,
+        question_evidence_k=config.evidence_k,
+        section_words=profile.section_words,
     )
     settings = base.model_copy(deep=True)
     settings.answer.answer_length = params.answer_length
     settings.answer.evidence_k = params.evidence_k
+    if mode is Mode.ACADEMIC_TEXT:
+        settings.prompts.system = academic_text_system_prompt(profile.instructions, profile.examples)
     return settings

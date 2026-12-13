@@ -9,12 +9,15 @@ from typing import Any
 
 import streamlit as st
 
-from ipeia_academico.academic_prompts import DEFAULT_SECTIONS, Mode, WritingInputError
+from ipeia_academico.academic_prompts import Mode, WritingInputError
+from ipeia_academico.chunk_media import ChunkImages, cited_images, images_of_text
 from ipeia_academico.citations import FormattedAnswer
 from ipeia_academico.config import AppConfig
 from ipeia_academico.export import document_to_markdown
 from ipeia_academico.research_service import QuestionError, ResearchService
-from ipeia_academico.ui_helpers import format_score
+from ipeia_academico.source_check_service import SourceChecker
+from ipeia_academico.ui.source_check_view import clear_report, render_source_check
+from ipeia_academico.ui_helpers import escape_markdown, format_score
 from ipeia_academico.writing_service import AcademicWriter
 
 RunAsync = Callable[[Coroutine[Any, Any, Any]], Any]
@@ -37,6 +40,7 @@ class ShownResult:
     request: str
     formatted: FormattedAnswer
     sessions: tuple[Any, ...]
+    section_titles: tuple[str, ...] = ()  # uma por sessão, no Texto acadêmico
 
 
 def init_state() -> None:
@@ -45,6 +49,7 @@ def init_state() -> None:
 
 def clear_result() -> None:
     st.session_state.last_result = None
+    clear_report()
 
 
 def render_modes(
@@ -96,9 +101,15 @@ def _academic_text(config: AppConfig, writer: AcademicWriter, enabled: bool, run
         "Tema e objetivo do texto",
         placeholder="Ex.: Avaliação formativa no ensino fundamental: conceitos e desafios.",
     )
+    profile = writer.profile
     sections = st.text_area(
-        "Seções (uma por linha)", value="\n".join(DEFAULT_SECTIONS), height=110,
+        "Seções (uma por linha)", value="\n".join(profile.default_sections), height=110,
         help="Cada seção é escrita com uma busca própria no acervo. Mais seções = mais tempo.",
+    )
+    st.caption(
+        f"Estilo: **{escape_markdown(profile.name)}** (cerca de {profile.section_words} palavras por seção). "
+        "Para mudar, edite ou crie um perfil em perfis/ e ajuste WRITING_PROFILE no .env. "
+        "Citações e referências seguem sempre a ABNT."
     )
     st.caption("Cada seção leva o tempo de uma pergunta. Com IA local, pode levar vários minutos.")
     if st.button("Escrever texto", type="primary", disabled=not (enabled and theme.strip())):
@@ -132,7 +143,8 @@ def _write_sections(
             st.info("As seções já escritas foram mantidas abaixo.")
         text = writer.assemble(theme, written)
         st.session_state.last_result = ShownResult(
-            Mode.ACADEMIC_TEXT, theme, text.combined, tuple(w.result.session for w in text.sections)
+            Mode.ACADEMIC_TEXT, theme, text.combined, tuple(w.result.session for w in text.sections),
+            tuple(w.title for w in text.sections),
         )
         if len(written) == len(sections):
             status.update(label="Texto pronto", state="complete")
@@ -155,13 +167,14 @@ def _execute(config: AppConfig, mode: Mode, request: str, make_coro, run: RunAsy
         status.update(label="Pronto", state="complete")
 
 
-def render_result(config: AppConfig) -> None:
+def render_result(config: AppConfig, get_checker: Callable[[], SourceChecker], run: RunAsync) -> None:
     shown: ShownResult | None = st.session_state.get("last_result")
     if shown is None:
         return
     st.subheader("4. Resultado")
     formatted = shown.formatted
     st.markdown(formatted.text)
+    _render_cited_images(cited_images(shown.sessions))
     if formatted.references:
         st.markdown("#### REFERÊNCIAS")
         for ref in formatted.references:
@@ -181,6 +194,7 @@ def render_result(config: AppConfig) -> None:
         file_name=f"{shown.mode.value}-ipeia-academico.md",
         mime="text/markdown",
     )
+    render_source_check(get_checker, id(shown), shown.sessions, shown.section_titles, run)
     with st.expander("Mostrar fontes (trechos usados)", expanded=False):
         _render_contexts(shown.sessions)
 
@@ -197,4 +211,30 @@ def _render_contexts(sessions: tuple[Any, ...]) -> None:
         if name:
             st.caption(name)
         st.write(getattr(ctx, "context", "") or getattr(text, "text", ""))
+        if text is not None:
+            _render_images(images_of_text(text))
         st.divider()
+
+
+def _render_cited_images(groups: list[ChunkImages]) -> None:
+    """Padrão IPEIA (PAD-03): figuras, tabelas e fórmulas dos trechos citados."""
+    if not groups:
+        return
+    st.markdown("#### Imagens dos trechos citados")
+    for group in groups:
+        st.caption(group.title)
+        _render_images(group)
+
+
+def _render_images(group: ChunkImages) -> None:
+    if group.images:
+        st.image(
+            [str(i.path) for i in group.images],
+            caption=[f"{i.kind}: {i.path.name}" for i in group.images],
+            width=420,
+        )
+    if group.missing:
+        st.warning(
+            f"{len(group.missing)} imagem(ns) deste trecho não foram encontradas no disco "
+            f"(ex.: {group.missing[0]}). O pacote do Indexador foi movido ou apagado?"
+        )

@@ -1,0 +1,30 @@
+# Perfil de escrita padrão do modo "Texto acadêmico".
+#
+# Para criar o seu: copie este arquivo para perfis/<seu-nome>.toml, ajuste
+# e coloque WRITING_PROFILE=<seu-nome> no .env. Não precisa mexer no código.
+#
+# O perfil muda só o ESTILO. Citações e referências seguem a ABNT e são
+# geradas pelo sistema: por isso as instruções não podem falar de citação,
+# referência, ABNT ou NBR, e os exemplos não podem ter citações (Autor, ano).
+# Chaves { } também não são aceitas.
+
+nome = "Padrão IPeia"
+descricao = "Texto acadêmico impessoal e formal, como em artigo científico."
+
+[estilo]
+# Como o texto deve ser escrito (20 a 3000 caracteres).
+instrucoes = """
+Escreva em português do Brasil, na norma culta, em linguagem impessoal
+(terceira pessoa), objetiva e formal, como em um artigo científico.
+"""
+
+# Até 3 parágrafos do seu próprio texto, para a IA imitar o estilo
+# (máximo de 1500 caracteres cada). Modelos pequenos seguem exemplos
+# melhor do que listas de regras.
+exemplos = []
+
+[texto]
+# Tamanho pedido para cada seção (100 a 2000).
+palavras_por_secao = 400
+# Seções sugeridas na tela (até 10).
+secoes_padrao = ["Introdução", "Desenvolvimento", "Considerações finais"]

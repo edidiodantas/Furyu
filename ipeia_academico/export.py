@@ -5,6 +5,9 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
+from ipeia_academico.abnt import page_locator
+from ipeia_academico.source_check_service import SourceReport
+
 
 def extract_answer_text(session: Any) -> str:
     """Texto da resposta, tolerando variações de versão do PQASession."""
@@ -86,3 +89,29 @@ def document_to_markdown(
         "",
     ]
     return "\n".join(parts)
+
+
+def source_report_to_markdown(report: SourceReport) -> str:
+    """Conferência de fontes em Markdown: frase, veredito, documento, página e trecho."""
+    lines = [
+        "# Conferência de fontes",
+        "",
+        "> A semelhança é um indicador aproximado. Leia o trecho antes de decidir.",
+        "",
+    ]
+    section = None
+    for i, item in enumerate(report.sentences, start=1):
+        check = item.check
+        if check.sentence.section and check.sentence.section != section:
+            section = check.sentence.section
+            lines += [f"## {section}", ""]
+        score = check.best_score
+        verdict = check.verdict.value + (f" (semelhança {score:.0%})" if score is not None else "")
+        lines += [f"### Frase {i}: {verdict}", "", item.display, ""]
+        for ev in check.evidences:
+            if ev.score is None:
+                lines += [f"- Citação `{ev.key}` sem trecho correspondente (inventada pela IA).", ""]
+                continue
+            where = ev.docname + (f", {page_locator(ev.pages)}" if ev.pages else " (sem página)")
+            lines += [f"- {where}", "", "> " + ev.passage, ""]
+    return "\n".join(lines).rstrip() + "\n"

@@ -13,10 +13,16 @@ from pathlib import Path
 
 import streamlit as st
 from dotenv import load_dotenv
+
+# O .env é lido antes de importar o PaperQA2: HF_HOME e HF_HUB_OFFLINE (cache do bge-m3)
+# só valem se estiverem no ambiente quando o huggingface_hub é importado.
+load_dotenv(Path(__file__).resolve().parent / ".env")
+
 from paperqa import Docs
 
 from ipeia_academico.abnt import BibReferenceError, prefill_from_catalog
 from ipeia_academico.async_runner import BackgroundLoop
+from ipeia_academico.chunking import TokenRechunker, load_hf_encoder
 from ipeia_academico.config import AppConfig, ConfigError, load_config
 from ipeia_academico.library import (
     ALLOWED_EXTENSIONS,
@@ -28,6 +34,7 @@ from ipeia_academico.library import (
 from ipeia_academico.llm_health import check_llm
 from ipeia_academico.llm_settings import build_settings, settings_for_mode
 from ipeia_academico.ollama_health import OllamaHealth
+from ipeia_academico.profile_store import load_profile
 from ipeia_academico.research_service import IndexOutcome, ResearchService
 from ipeia_academico.search import (
     SOURCE_LABELS,
@@ -38,9 +45,12 @@ from ipeia_academico.search import (
     search_academic,
 )
 from ipeia_academico.search.capes import capes_search_url, capes_title_url
+from ipeia_academico.source_check import Thresholds
+from ipeia_academico.source_check_service import SourceChecker
 from ipeia_academico.ui import writing_modes
 from ipeia_academico.ui.reference_form import render_reference_form
 from ipeia_academico.ui_helpers import escape_markdown, hit_button_key
+from ipeia_academico.writing_profile import ProfileError, WritingProfile
 from ipeia_academico.writing_service import AcademicWriter
 
 ROOT = Path(__file__).resolve().parent
@@ -78,14 +88,40 @@ def get_service(_config: AppConfig) -> ResearchService:
     repo = LibraryRepository(
         _config.library_dir, _config.pdf_dir, Docs, embedding_model=_config.embedding_model
     )
+    rechunker = TokenRechunker(
+        lambda: load_hf_encoder(_config.chunk_tokenizer),
+        max_tokens=_config.chunk_tokens,
+        overlap=_config.chunk_overlap_tokens,
+    )
     return ResearchService(
-        repo, repo.load_docs(), build_settings(_config), citation_uppercase=_config.citation_uppercase
+        repo,
+        repo.load_docs(),
+        build_settings(_config),
+        citation_uppercase=_config.citation_uppercase,
+        rechunker=rechunker,
     )
 
 
-def make_writer(config: AppConfig, service: ResearchService) -> AcademicWriter:
+@st.cache_resource
+def get_source_checker(_config: AppConfig, _service: ResearchService) -> SourceChecker:
+    """Usa o mesmo modelo de embedding do acervo para comparar frase e trecho."""
+    embedding_model = build_settings(_config).get_embedding_model()
+    return SourceChecker(
+        embedding_model.embed_documents,
+        lambda raw, session: _service.format_raw(raw, session).text,
+        Thresholds(_config.source_check_supported, _config.source_check_partial),
+    )
+
+
+@st.cache_resource
+def get_profile(_config: AppConfig) -> WritingProfile:
+    """Perfil de escrita (WRITING_PROFILE). Lido uma vez; reinicie o app após editar."""
+    return load_profile(_config.profiles_dir, _config.writing_profile)
+
+
+def make_writer(config: AppConfig, service: ResearchService, profile: WritingProfile) -> AcademicWriter:
     base = build_settings(config)
-    return AcademicWriter(service, lambda mode: settings_for_mode(base, config, mode))
+    return AcademicWriter(service, lambda mode: settings_for_mode(base, config, mode, profile), profile)
 
 
 @st.cache_data(ttl=30, show_spinner=False)
@@ -126,7 +162,8 @@ def render_header(config: AppConfig, health: OllamaHealth) -> None:
         st.markdown(f'<div class="app-title">{APP_NAME}</div>', unsafe_allow_html=True)
     st.caption("Pesquisa, leitura e escrita acadêmica com IA local, a partir do seu acervo.")
     st.caption(
-        f"IA: `{config.llm_name}` · Embeddings: `{config.embedding_model}`"
+        f"IA: `{config.llm_name}` · Embeddings: `{config.embedding_model}` "
+        f"(trechos de até {config.chunk_tokens} tokens)"
         + (f" · Servidor: `{config.llm_api_base}`" if config.llm_api_base else "")
     )
     if not config.is_local:
@@ -159,6 +196,8 @@ def render_sidebar(config: AppConfig, service: ResearchService) -> None:
             st.session_state.search_note = ""
             st.rerun()
 
+        render_ready_chunks_import(config, service)
+
         st.divider()
         confirm = st.checkbox("Quero apagar o índice do acervo")
         if st.button("Apagar índice", type="secondary", disabled=not confirm, use_container_width=True):
@@ -166,6 +205,34 @@ def render_sidebar(config: AppConfig, service: ResearchService) -> None:
             writing_modes.clear_result()
             st.success("Índice apagado. Os arquivos em documentos/ continuam no disco.")
             st.rerun()
+
+
+def render_ready_chunks_import(config: AppConfig, service: ResearchService) -> None:
+    """Importa os trechos prontos do Indexador RAG (Padrão IPEIA, PAD-04/05)."""
+    st.divider()
+    st.subheader("Trechos do Indexador RAG")
+    path = config.ready_chunks_file
+    st.caption(f"`{path}`")
+    if not path.is_file():
+        st.caption("Arquivo ainda não gerado. No Indexador RAG, importe no perfil 'ipeia academico'.")
+        return
+    st.caption("Os trechos entram como estão (sem novo recorte), com figuras, tabelas e fórmulas.")
+    if st.button("Importar trechos prontos", use_container_width=True):
+        with st.status("Importando e gerando embeddings…", expanded=True) as status:
+            try:
+                summary = get_loop().run(service.import_ready_chunks(path))
+            except Exception as exc:  # noqa: BLE001 (formato, disco ou embedding)
+                status.update(label="Importação falhou", state="error")
+                st.error(str(exc))
+                return
+            status.update(
+                label=(
+                    f"{summary.documents} documento(s), {summary.chunks} trechos e "
+                    f"{summary.images} imagens importados"
+                    + (f" ({summary.replaced} substituído(s))" if summary.replaced else "")
+                ),
+                state="complete",
+            )
 
 
 def _index_file(service: ResearchService, path: Path, digest: str, source: str) -> None:
@@ -365,11 +432,18 @@ def main() -> None:
         render_broken_library(config, exc)
         st.stop()
 
+    try:
+        profile = get_profile(config)
+    except ProfileError as exc:
+        st.error(f"Erro no perfil de escrita: {exc}")
+        st.stop()
+
     render_sidebar(config, service)
     render_upload(service, health.ok)
     render_search(config, service, health.ok)
-    writing_modes.render_modes(config, service, make_writer(config, service), health.ok, get_loop().run)
-    writing_modes.render_result(config)
+    writer = make_writer(config, service, profile)
+    writing_modes.render_modes(config, service, writer, health.ok, get_loop().run)
+    writing_modes.render_result(config, lambda: get_source_checker(config, service), get_loop().run)
 
 
 main()

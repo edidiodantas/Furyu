@@ -14,17 +14,29 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
+from ipeia_academico.profile_store import DEFAULT_PROFILE_NAME, validate_profile_name
 from ipeia_academico.providers import Provider, UnknownProviderError, get_provider, litellm_model_name
 from ipeia_academico.search.sources import DEFAULT_SOURCES, UnknownSourceError, normalize_sources
+from ipeia_academico.writing_profile import ProfileError
 
 DEFAULT_PROVIDER = "ollama"
 DEFAULT_OLLAMA_MODEL = "qwen3.5:4b"
-DEFAULT_EMBEDDING_MODEL = "st-multi-qa-MiniLM-L6-cos-v1"
+# Padrão IPEIA (PAD-01/02): bge-m3 local (sentence-transformers), trechos de 512 tokens
+# com sobreposição de 64, contados com o tokenizador do próprio bge-m3.
+DEFAULT_EMBEDDING_MODEL = "st-BAAI/bge-m3"
+DEFAULT_CHUNK_TOKENIZER = "BAAI/bge-m3"
+EMBEDDING_MAX_TOKENS = 8192  # limite do bge-m3
+DEFAULT_CHUNK_TOKENS = 512
+DEFAULT_CHUNK_OVERLAP_TOKENS = 64
+DEFAULT_READY_CHUNKS_FILE = "~/IPEIA/02_IPEIA_Academico/para_importar/ipeia_academico_acervo.jsonl"
 DEFAULT_ANSWER_LANGUAGE = "português do Brasil"
 DEFAULT_ANSWER_LENGTH = "cerca de 300 palavras"
 DEFAULT_EVIDENCE_K = 10
 DEFAULT_ANSWER_MAX_SOURCES = 5
 DEFAULT_OLLAMA_TEMPERATURE = 0.0
+# Limites do "Conferir fontes" (cosseno). Não calibrados; dependem do embedding.
+DEFAULT_SOURCE_CHECK_SUPPORTED = 0.70
+DEFAULT_SOURCE_CHECK_PARTIAL = 0.55
 
 # Validação simples: só evita placeholders óbvios e valores sem domínio.
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -56,6 +68,14 @@ class AppConfig:
     openalex_api_key: str = ""
     core_api_key: str = ""
     search_sources: tuple[str, ...] = DEFAULT_SOURCES
+    writing_profile: str = DEFAULT_PROFILE_NAME
+    profiles_dir: Path = Path("perfis")
+    source_check_supported: float = DEFAULT_SOURCE_CHECK_SUPPORTED
+    source_check_partial: float = DEFAULT_SOURCE_CHECK_PARTIAL
+    chunk_tokens: int = DEFAULT_CHUNK_TOKENS
+    chunk_overlap_tokens: int = DEFAULT_CHUNK_OVERLAP_TOKENS
+    chunk_tokenizer: str = DEFAULT_CHUNK_TOKENIZER
+    ready_chunks_file: Path = Path(DEFAULT_READY_CHUNKS_FILE).expanduser()
 
     @property
     def llm_name(self) -> str:
@@ -180,6 +200,12 @@ def load_config(env: Mapping[str, str], root: Path) -> AppConfig:
 
     summary_model = _validate_model("SUMMARY_LLM_MODEL", _get(env, "SUMMARY_LLM_MODEL", model))
     email = _get(env, "CONTACT_EMAIL")
+    chunk_tokens = _positive_int(env, "CHUNK_TOKENS", DEFAULT_CHUNK_TOKENS, EMBEDDING_MAX_TOKENS)
+    overlap = _positive_int(env, "CHUNK_OVERLAP_TOKENS", DEFAULT_CHUNK_OVERLAP_TOKENS, EMBEDDING_MAX_TOKENS)
+    if overlap >= chunk_tokens:
+        raise ConfigError(
+            f"CHUNK_OVERLAP_TOKENS ({overlap}) deve ser menor que CHUNK_TOKENS ({chunk_tokens})."
+        )
 
     return AppConfig(
         provider=provider,
@@ -205,7 +231,45 @@ def load_config(env: Mapping[str, str], root: Path) -> AppConfig:
         openalex_api_key=_get(env, "OPENALEX_API_KEY"),
         core_api_key=_get(env, "CORE_API_KEY"),
         search_sources=_search_sources(env),
+        writing_profile=_writing_profile(env),
+        profiles_dir=_resolve_path(_get(env, "PROFILES_DIR", "./perfis"), root),
+        **_source_check_thresholds(env),
+        chunk_tokens=chunk_tokens,
+        chunk_overlap_tokens=overlap,
+        chunk_tokenizer=_validate_model(
+            "CHUNK_TOKENIZER", _get(env, "CHUNK_TOKENIZER", DEFAULT_CHUNK_TOKENIZER)
+        ),
+        ready_chunks_file=_resolve_path(_get(env, "READY_CHUNKS_FILE", DEFAULT_READY_CHUNKS_FILE), root),
     )
+
+
+def _source_check_thresholds(env: Mapping[str, str]) -> dict[str, float]:
+    supported = _fraction(env, "SOURCE_CHECK_SUPPORTED", DEFAULT_SOURCE_CHECK_SUPPORTED)
+    partial = _fraction(env, "SOURCE_CHECK_PARTIAL", DEFAULT_SOURCE_CHECK_PARTIAL)
+    if partial >= supported:
+        raise ConfigError("SOURCE_CHECK_PARTIAL deve ser menor que SOURCE_CHECK_SUPPORTED.")
+    return {"source_check_supported": supported, "source_check_partial": partial}
+
+
+def _fraction(env: Mapping[str, str], key: str, default: float) -> float:
+    raw = _get(env, key)
+    if not raw:
+        return default
+    try:
+        value = float(raw.replace(",", "."))
+    except ValueError as exc:
+        raise ConfigError(f"{key} deve ser um número entre 0 e 1 (recebido: {raw!r}).") from exc
+    if not 0.0 < value <= 1.0:
+        raise ConfigError(f"{key} deve estar entre 0 e 1 (recebido: {value}).")
+    return value
+
+
+def _writing_profile(env: Mapping[str, str]) -> str:
+    """WRITING_PROFILE=padrao (nome do arquivo em perfis/, sem .toml)."""
+    try:
+        return validate_profile_name(_get(env, "WRITING_PROFILE", DEFAULT_PROFILE_NAME))
+    except ProfileError as exc:
+        raise ConfigError(f"WRITING_PROFILE: {exc}") from exc
 
 
 def _search_sources(env: Mapping[str, str]) -> tuple[str, ...]:
