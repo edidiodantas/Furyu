@@ -199,6 +199,10 @@ class ResearchService:
 
     def format_session(self, session: Any) -> FormattedAnswer:
         raw = getattr(session, "raw_answer", "") or extract_answer_text(session)
+        return self.format_raw(raw, session)
+
+    def format_raw(self, raw: str, session: Any) -> FormattedAnswer:
+        """Texto com chaves → ABNT, usando os trechos da sessão (também para uma só frase)."""
         return format_answer(
             raw,
             sources_from_contexts(getattr(session, "contexts", None) or []),

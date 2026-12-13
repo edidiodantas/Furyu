@@ -103,6 +103,7 @@ Ajudar uma pessoa pesquisadora a **pesquisar, ler e escrever textos acadêmicos*
 | RF-36 | Informar os dados bibliográficos de cada documento (livro, artigo, documento on-line); preencher a partir do catálogo nos PDFs baixados | Alta | Implementado |
 | RF-37 | Citações no texto no padrão NBR 10520:2023, como (Silva, 2020, p. 15), com opção de caixa alta (`CITATION_UPPERCASE`), e lista de REFERÊNCIAS em ordem alfabética montada pelo código | Alta | Implementado (formato das referências NBR 6023 não conferido no texto oficial) |
 | RF-38 | Perfil de escrita do Texto acadêmico trocável por configuração (`perfis/<nome>.toml` + `WRITING_PROFILE`): instruções de estilo, exemplos, palavras por seção e seções padrão. O perfil não altera citações nem referências ABNT (validação recusa campos e instruções sobre citação) | Alta | Implementado (perfil padrão = estilo anterior; falta o estilo do Edídio e teste real com IA) |
+| RF-39 | Botão "Conferir fontes": para cada frase com citação, mostrar o trecho do documento que a sustenta (documento, página, arquivo quando houver) e sinalizar frases com trecho pouco parecido ou com citação inventada, sem alterar texto, citações nem referências ABNT | Alta | Implementado (limites de semelhança não calibrados; falta teste real com IA) |
 
 ### 2.5 Padrão IPEIA para RAGs (v1.0, 08/12/2026)
 
@@ -286,6 +287,7 @@ As dependências seguem num só sentido (UI → serviço → dados/integrações
 | `SEMANTIC_SCHOLAR_API_KEY` | vazio | Opcional, aumenta o limite de buscas |
 | `WRITING_PROFILE` | `padrao` | Perfil de escrita do Texto acadêmico (arquivo em `perfis/`, sem .toml) |
 | `PROFILES_DIR` | `./perfis` | Pasta dos perfis de escrita |
+| `SOURCE_CHECK_SUPPORTED`, `SOURCE_CHECK_PARTIAL` | 0.70, 0.55 | Semelhança mínima para "sustentada" e "parcial" no Conferir fontes |
 
 ## 6. Restrições e premissas
 
@@ -324,6 +326,7 @@ As dependências seguem num só sentido (UI → serviço → dados/integrações
 | RF-36 | `abnt.build_reference`, `abnt.prefill_from_catalog`, `library.set_reference` | `tests/test_abnt.py`, `tests/test_library.py` |
 | RF-37 | `abnt.format_reference`, `citations.format_answer` | `tests/test_abnt.py`, `tests/test_citations.py`, `tests/test_research_service.py` |
 | RF-38 | `writing_profile.parse_profile`, `profile_store.load_profile`, `academic_prompts.academic_text_system_prompt`, `llm_settings.settings_for_mode` | `tests/test_writing_profile.py`, `tests/test_profile_store.py`, `tests/test_llm_settings.py` |
+| RF-39 | `source_check`, `source_check_service.SourceChecker`, `research_service.format_raw`, `export.source_report_to_markdown` | `tests/test_source_check.py`, `tests/test_source_check_service.py` |
 | RNF-08 | `research_service.add_document` | `tests/test_research_service.py` |
 | PAD-01, PAD-02 | `config.load_config`, `chunking.TokenRechunker`, `chunking.token_windows` | `tests/test_padrao_ipeia.py` |
 | PAD-03 | `chunk_media.cited_images`, `ui/writing_modes._render_cited_images` | `tests/test_padrao_ipeia.py` |

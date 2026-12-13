@@ -138,6 +138,8 @@ def test_ask_devolve_texto_com_citacao_abnt(tmp_path):
 
     assert result.formatted.text == "Achado (SILVA, 2024, p. 4-5)."
     assert result.formatted.references[0].startswith("SILVA, Ana. **T**.")
+    # Uma frase isolada (Conferir fontes) sai com a mesma citação ABNT do texto.
+    assert service.format_raw("Achado (pqac-abcdefgh).", result.session).text == result.formatted.text
 
 
 def test_set_reference_invalida_nao_grava(tmp_path):

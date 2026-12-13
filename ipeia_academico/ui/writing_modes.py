@@ -15,6 +15,8 @@ from ipeia_academico.citations import FormattedAnswer
 from ipeia_academico.config import AppConfig
 from ipeia_academico.export import document_to_markdown
 from ipeia_academico.research_service import QuestionError, ResearchService
+from ipeia_academico.source_check_service import SourceChecker
+from ipeia_academico.ui.source_check_view import clear_report, render_source_check
 from ipeia_academico.ui_helpers import escape_markdown, format_score
 from ipeia_academico.writing_service import AcademicWriter
 
@@ -38,6 +40,7 @@ class ShownResult:
     request: str
     formatted: FormattedAnswer
     sessions: tuple[Any, ...]
+    section_titles: tuple[str, ...] = ()  # uma por sessão, no Texto acadêmico
 
 
 def init_state() -> None:
@@ -46,6 +49,7 @@ def init_state() -> None:
 
 def clear_result() -> None:
     st.session_state.last_result = None
+    clear_report()
 
 
 def render_modes(
@@ -139,7 +143,8 @@ def _write_sections(
             st.info("As seções já escritas foram mantidas abaixo.")
         text = writer.assemble(theme, written)
         st.session_state.last_result = ShownResult(
-            Mode.ACADEMIC_TEXT, theme, text.combined, tuple(w.result.session for w in text.sections)
+            Mode.ACADEMIC_TEXT, theme, text.combined, tuple(w.result.session for w in text.sections),
+            tuple(w.title for w in text.sections),
         )
         if len(written) == len(sections):
             status.update(label="Texto pronto", state="complete")
@@ -162,7 +167,7 @@ def _execute(config: AppConfig, mode: Mode, request: str, make_coro, run: RunAsy
         status.update(label="Pronto", state="complete")
 
 
-def render_result(config: AppConfig) -> None:
+def render_result(config: AppConfig, get_checker: Callable[[], SourceChecker], run: RunAsync) -> None:
     shown: ShownResult | None = st.session_state.get("last_result")
     if shown is None:
         return
@@ -189,6 +194,7 @@ def render_result(config: AppConfig) -> None:
         file_name=f"{shown.mode.value}-ipeia-academico.md",
         mime="text/markdown",
     )
+    render_source_check(get_checker, id(shown), shown.sessions, shown.section_titles, run)
     with st.expander("Mostrar fontes (trechos usados)", expanded=False):
         _render_contexts(shown.sessions)
 

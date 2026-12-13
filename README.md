@@ -55,6 +55,8 @@ ipeia_academico/
   writing_service.py        Modos de escrita: resumo de documento e texto por seções
   academic_prompts.py       Instruções em português acadêmico e parâmetros de cada modo
   writing_profile.py        Perfil de escrita do Texto acadêmico: validação (funções puras)
+  source_check.py           Conferir fontes: frase citada x trecho do documento (funções puras)
+  source_check_service.py   Conferir fontes: junta frases, trechos e embeddings
   profile_store.py          Lê os perfis de perfis/*.toml
   abnt.py                   Referências e citações ABNT (funções puras)
   citations.py              Troca as chaves do PaperQA2 por (Sobrenome, ano, p. X)
@@ -115,6 +117,8 @@ O perfil muda **só o estilo**. Citações e referências seguem sempre a ABNT: 
 - Documento sem dados preenchidos aparece com o nome interno e com o aviso "[dados ABNT não preenchidos]".
 - Arquivos `.txt`, `.md` e `.html` não têm página, então a citação sai sem "p.".
 - **Revise sempre.** O formato das referências segue a NBR 6023:2018 nos casos mais comuns (livro, artigo e documento on-line). A IA pode citar o trecho errado, então confira as páginas no original.
+
+**Conferir fontes.** Depois de gerar uma resposta, um resumo ou um texto acadêmico, o botão *Conferir fontes* mostra, para cada frase com citação, o trecho do documento anexado que a sustenta (documento e página; arquivos .txt e .md não têm página) e a semelhança entre a frase e o trecho. As frases ficam marcadas como ✅ sustentada, 🟡 parcial, 🔴 fraca ou ⛔ fonte inexistente (a IA inventou a marca de citação). A semelhança é calculada com o mesmo modelo de embedding do acervo; é um **indicador**, não uma prova, e os limites (`SOURCE_CHECK_SUPPORTED`, `SOURCE_CHECK_PARTIAL` no `.env`) ainda não foram calibrados. A conferência só lê: não muda o texto, as citações nem as referências. Dá para baixar o resultado em .md.
 
 Não é preciso anexar as normas da ABNT ao acervo: tudo o que está no acervo vira fonte de citação.
 

@@ -45,6 +45,8 @@ from ipeia_academico.search import (
     search_academic,
 )
 from ipeia_academico.search.capes import capes_search_url, capes_title_url
+from ipeia_academico.source_check import Thresholds
+from ipeia_academico.source_check_service import SourceChecker
 from ipeia_academico.ui import writing_modes
 from ipeia_academico.ui.reference_form import render_reference_form
 from ipeia_academico.ui_helpers import escape_markdown, hit_button_key
@@ -97,6 +99,17 @@ def get_service(_config: AppConfig) -> ResearchService:
         build_settings(_config),
         citation_uppercase=_config.citation_uppercase,
         rechunker=rechunker,
+    )
+
+
+@st.cache_resource
+def get_source_checker(_config: AppConfig, _service: ResearchService) -> SourceChecker:
+    """Usa o mesmo modelo de embedding do acervo para comparar frase e trecho."""
+    embedding_model = build_settings(_config).get_embedding_model()
+    return SourceChecker(
+        embedding_model.embed_documents,
+        lambda raw, session: _service.format_raw(raw, session).text,
+        Thresholds(_config.source_check_supported, _config.source_check_partial),
     )
 
 
@@ -430,7 +443,7 @@ def main() -> None:
     render_search(config, service, health.ok)
     writer = make_writer(config, service, profile)
     writing_modes.render_modes(config, service, writer, health.ok, get_loop().run)
-    writing_modes.render_result(config)
+    writing_modes.render_result(config, lambda: get_source_checker(config, service), get_loop().run)
 
 
 main()

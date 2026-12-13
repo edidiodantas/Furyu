@@ -34,6 +34,9 @@ DEFAULT_ANSWER_LENGTH = "cerca de 300 palavras"
 DEFAULT_EVIDENCE_K = 10
 DEFAULT_ANSWER_MAX_SOURCES = 5
 DEFAULT_OLLAMA_TEMPERATURE = 0.0
+# Limites do "Conferir fontes" (cosseno). Não calibrados; dependem do embedding.
+DEFAULT_SOURCE_CHECK_SUPPORTED = 0.70
+DEFAULT_SOURCE_CHECK_PARTIAL = 0.55
 
 # Validação simples: só evita placeholders óbvios e valores sem domínio.
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -67,6 +70,8 @@ class AppConfig:
     search_sources: tuple[str, ...] = DEFAULT_SOURCES
     writing_profile: str = DEFAULT_PROFILE_NAME
     profiles_dir: Path = Path("perfis")
+    source_check_supported: float = DEFAULT_SOURCE_CHECK_SUPPORTED
+    source_check_partial: float = DEFAULT_SOURCE_CHECK_PARTIAL
     chunk_tokens: int = DEFAULT_CHUNK_TOKENS
     chunk_overlap_tokens: int = DEFAULT_CHUNK_OVERLAP_TOKENS
     chunk_tokenizer: str = DEFAULT_CHUNK_TOKENIZER
@@ -228,6 +233,7 @@ def load_config(env: Mapping[str, str], root: Path) -> AppConfig:
         search_sources=_search_sources(env),
         writing_profile=_writing_profile(env),
         profiles_dir=_resolve_path(_get(env, "PROFILES_DIR", "./perfis"), root),
+        **_source_check_thresholds(env),
         chunk_tokens=chunk_tokens,
         chunk_overlap_tokens=overlap,
         chunk_tokenizer=_validate_model(
@@ -235,6 +241,27 @@ def load_config(env: Mapping[str, str], root: Path) -> AppConfig:
         ),
         ready_chunks_file=_resolve_path(_get(env, "READY_CHUNKS_FILE", DEFAULT_READY_CHUNKS_FILE), root),
     )
+
+
+def _source_check_thresholds(env: Mapping[str, str]) -> dict[str, float]:
+    supported = _fraction(env, "SOURCE_CHECK_SUPPORTED", DEFAULT_SOURCE_CHECK_SUPPORTED)
+    partial = _fraction(env, "SOURCE_CHECK_PARTIAL", DEFAULT_SOURCE_CHECK_PARTIAL)
+    if partial >= supported:
+        raise ConfigError("SOURCE_CHECK_PARTIAL deve ser menor que SOURCE_CHECK_SUPPORTED.")
+    return {"source_check_supported": supported, "source_check_partial": partial}
+
+
+def _fraction(env: Mapping[str, str], key: str, default: float) -> float:
+    raw = _get(env, key)
+    if not raw:
+        return default
+    try:
+        value = float(raw.replace(",", "."))
+    except ValueError as exc:
+        raise ConfigError(f"{key} deve ser um número entre 0 e 1 (recebido: {raw!r}).") from exc
+    if not 0.0 < value <= 1.0:
+        raise ConfigError(f"{key} deve estar entre 0 e 1 (recebido: {value}).")
+    return value
 
 
 def _writing_profile(env: Mapping[str, str]) -> str:
