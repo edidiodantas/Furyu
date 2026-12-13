@@ -30,6 +30,7 @@ from ipeia_academico.llm_settings import build_settings, settings_for_mode
 from ipeia_academico.ollama_health import OllamaHealth
 from ipeia_academico.research_service import IndexOutcome, ResearchService
 from ipeia_academico.search import (
+    SOURCE_LABELS,
     SearchError,
     download_pdf,
     resolve_pdf_url,
@@ -209,8 +210,9 @@ def render_upload(service: ResearchService, llm_ok: bool) -> None:
 def render_search(config: AppConfig, service: ResearchService, llm_ok: bool) -> None:
     st.subheader("2. Buscar artigos (acesso aberto)")
     st.caption(
-        "Sem login. Começa no **Oasisbr (IBICT)**; se não houver resultado, usa "
-        "Semantic Scholar e Crossref. Unpaywall só para achar PDF **aberto**. Paywall não é baixado."
+        "Sem login, só fontes legais de acesso aberto, consultadas ao mesmo tempo: "
+        + ", ".join(SOURCE_LABELS[n] for n in config.search_sources)
+        + ". Unpaywall só para achar PDF **aberto**. Paywall não é baixado."
     )
     query = st.text_input("Tema ou título", placeholder="Ex.: educação inclusiva Brasil")
     clicked = st.button("Buscar", type="secondary")
@@ -224,7 +226,12 @@ def render_search(config: AppConfig, service: ResearchService, llm_ok: bool) -> 
             with st.spinner("Consultando catálogos…"):
                 try:
                     hits, note = search_academic(
-                        query, s2_key=config.semantic_scholar_key, email=config.contact_email
+                        query,
+                        s2_key=config.semantic_scholar_key,
+                        email=config.contact_email,
+                        openalex_key=config.openalex_api_key,
+                        core_key=config.core_api_key,
+                        sources=config.search_sources,
                     )
                     st.session_state.search_hits, st.session_state.search_note = hits, note
                 except SearchError as exc:
@@ -285,7 +292,7 @@ def _prefill_reference(service: ResearchService, digest: str, hit, url: str) -> 
     """Aproveita os dados do catálogo como referência inicial (você pode corrigir)."""
     data = prefill_from_catalog(
         title=hit.title, year=hit.year, authors=hit.authors, venue=hit.venue, doi=hit.doi, url=url,
-        names_are_given_first=hit.source.startswith(("semantic-scholar", "crossref")),
+        names_are_given_first=hit.source.startswith(("semantic-scholar", "crossref", "openalex", "arxiv")),
         today=date.today(),
     )
     try:

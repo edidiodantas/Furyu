@@ -6,10 +6,17 @@ import re
 
 from ipeia_academico.search.models import PaperHit
 
-SCIELO_PDF = "https://www.scielo.br/scielo.php?script=sci_pdf&pid={pid}&lng=pt&tlng=pt"
+SCIELO_PDF = "https://{host}/scielo.php?script=sci_pdf&pid={pid}&lng=pt&tlng=pt"
+SCIELO_BRASIL_HOST = "www.scielo.br"
+# Prefixo de DOI que a SciELO Brasil atribui aos periódicos dela.
+SCIELO_BRASIL_DOI_PREFIX = "10.1590/"
 _DOI_RE = re.compile(r"10\.\d{4,9}/[^\s\"'<>]+", re.I)
 # PID SciELO: S + ISSN (o último dígito do ISSN pode ser X) + ano + 9 dígitos.
 _PID_RE = re.compile(r"(S\d{4}-\d{3}[\dX]\d{13})", re.I)
+# Site de uma coleção SciELO: scielo.br, scielo.org.mx, scielosp.org, ve.scielo.org...
+# O buscador (search.scielo.org) não é coleção e não serve PDF.
+_SCIELO_HOST_RE = re.compile(r"https?://([a-z0-9.-]*scielo[a-z0-9.-]*\.[a-z]{2,})(?=[/:?#]|$)", re.I)
+_NON_COLLECTION_HOSTS = ("search.scielo.org", "articlemeta.scielo.org", "analytics.scielo.org")
 
 
 def s2_authors(raw: list | None) -> str:
@@ -121,11 +128,28 @@ def year_from_pid(pid: str) -> int | None:
     return None
 
 
-def scielo_pdf_url(pid: str) -> str:
+def scielo_host(*texts: str) -> str:
+    """Host da coleção SciELO citada nos textos (URLs), ou "" se não houver."""
+    for text in texts:
+        for m in _SCIELO_HOST_RE.finditer(text or ""):
+            host = m.group(1).lower()
+            if host not in _NON_COLLECTION_HOSTS:
+                return host
+    return ""
+
+
+def scielo_pdf_url(pid: str, host: str = SCIELO_BRASIL_HOST) -> str:
+    """Link do PDF pelo PID, no site da coleção (padrão: SciELO Brasil)."""
     pid = (pid or "").strip()
-    if not pid:
+    host = (host or "").strip().lower()
+    if not pid or not host:
         return ""
-    return SCIELO_PDF.format(pid=pid)
+    return SCIELO_PDF.format(host=host, pid=pid)
+
+
+def normalized_title(title: str) -> str:
+    """Título só com letras e números, para achar o mesmo artigo em catálogos diferentes."""
+    return re.sub(r"[\W_]+", "", (title or "").lower())
 
 
 def crossref_title(item: dict) -> str:
