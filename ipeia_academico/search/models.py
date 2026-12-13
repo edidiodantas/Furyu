@@ -15,7 +15,10 @@ class PaperHit:
     doi: str
     abstract: str
     pdf_url: str
-    source: str  # oasisbr | scielo | semantic-scholar | crossref (+unpaywall)
+    source: str  # oasisbr | scielo | openalex | core | arxiv | semantic-scholar | crossref (+unpaywall)
+    # Página do artigo no site de origem. Serve para achar a coleção SciELO
+    # certa (scielo.br, scielo.org.mx...) ao montar o link do PDF.
+    landing_url: str = ""
 
     @property
     def has_open_pdf(self) -> bool:

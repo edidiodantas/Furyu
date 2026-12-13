@@ -16,6 +16,7 @@ from ipeia_academico.search.parsing import (
     first_doi,
     looks_like_pdf_url,
     s2_authors,
+    scielo_host,
     scielo_pid,
     vufind_authors,
     year_from_pid,
@@ -71,6 +72,8 @@ def search_oasisbr(
                 break
         source = "scielo" if pid else "oasisbr"
         venue = "SciELO" if pid else "Oasisbr"
+        scielo_urls = [u for u in urls if scielo_host(u)]
+        landing = (scielo_urls or urls or [""])[0]
         hits.append(
             PaperHit(
                 paper_id=str(item.get("id") or doi or item.get("title") or ""),
@@ -82,6 +85,7 @@ def search_oasisbr(
                 abstract="",
                 pdf_url=pdf_url,
                 source=source,
+                landing_url=landing,
             )
         )
     return hits

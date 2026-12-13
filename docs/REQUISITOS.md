@@ -64,9 +64,9 @@ Ajudar uma pessoa pesquisadora a **pesquisar, ler e escrever textos acadêmicos*
 
 | ID | Requisito | Prioridade | Status |
 | --- | --- | --- | --- |
-| RF-11 | Buscar por tema ou título no Oasisbr (IBICT) e, se não houver resultado, no Semantic Scholar e depois no Crossref | Alta | Implementado |
+| RF-11 | Buscar por tema ou título, ao mesmo tempo, no Oasisbr (IBICT), OpenAlex, CORE, arXiv, Semantic Scholar e Crossref, mesclando os resultados sem duplicados; fontes escolhidas em `SEARCH_SOURCES` | Alta | Implementado |
 | RF-12 | Mostrar título, ano, autores, periódico, DOI, resumo e se há PDF aberto | Alta | Implementado |
-| RF-13 | Encontrar PDF em acesso aberto pelo Unpaywall (com `CONTACT_EMAIL` válido) e pelo PID do SciELO | Alta | Implementado |
+| RF-13 | Encontrar PDF em acesso aberto pelo Unpaywall (com `CONTACT_EMAIL` válido) e pelo PID do SciELO, no site da coleção do artigo | Alta | Implementado |
 | RF-14 | Baixar o PDF aberto e indexá-lo com um clique, com limite de 40 MB e checagem `%PDF` | Alta | Implementado |
 | RF-15 | Continuar a busca e mostrar um aviso quando um catálogo ou o Unpaywall falhar | Alta | Implementado |
 | RF-16 | Não baixar conteúdo com paywall | Alta | Implementado (só usa links de acesso aberto) |
@@ -219,8 +219,9 @@ Ajudar uma pessoa pesquisadora a **pesquisar, ler e escrever textos acadêmicos*
 ┌──── Dados ──────────┐ ┌── Integrações ────────────────────────────────┐
 │ library.py          │ │ llm_settings.py  → PaperQA2 Settings (Ollama)  │
 │  arquivos, docs.pkl,│ │ ollama_health.py → GET /api/tags               │
-│  manifest, meta     │ │ search/          → Oasisbr, S2, Crossref,      │
-└─────────────────────┘ │                    Unpaywall, download         │
+│  manifest, meta     │ │ search/          → Oasisbr, OpenAlex, CORE,    │
+└─────────────────────┘ │                    arXiv, S2, Crossref,        │
+│                    Unpaywall, download         │
                         └────────────────────────────────────────────────┘
 Utilitários: config.py · async_runner.py · export.py · ui_helpers.py
 ```
@@ -235,7 +236,7 @@ As dependências seguem num só sentido (UI → serviço → dados/integrações
 | Motor de IA (LiteLLM) | LLM para os quatro papéis | Ollama por padrão; troca por `.env` (RF-30) |
 | sentence-transformers | Embeddings locais (`st-multi-qa-MiniLM-L6-cos-v1`) | Via extra `paper-qa[local]` |
 | Streamlit | Interface web local | Só em `127.0.0.1` |
-| Oasisbr, Semantic Scholar, Crossref, Unpaywall, SciELO | Descoberta de artigos e de PDFs abertos | APIs públicas. O Semantic Scholar tem limite de taxa sem chave |
+| Oasisbr, OpenAlex, CORE, arXiv, Semantic Scholar, Crossref, Unpaywall, SciELO | Descoberta de artigos e de PDFs abertos | APIs públicas. OpenAlex pede chave grátis (`OPENALEX_API_KEY`); CORE e Semantic Scholar têm limite de taxa sem chave; arXiv exige 1 pedido a cada 3 s |
 
 ### 5.3 Dados persistidos
 
@@ -287,8 +288,8 @@ As dependências seguem num só sentido (UI → serviço → dados/integrações
 | RF-01, RF-02 | `library.validate_document` | `tests/test_library.py` |
 | RF-03, RF-04 | `library.LibraryRepository.store_file`, `unique_path` | `tests/test_library.py` |
 | RF-05 | `library.save_docs` / `load_docs` | `tests/test_library.py`, `tests/test_library_paperqa.py` |
-| RF-11, RF-15 | `search/service.search_academic` | `tests/test_academic_search.py` |
-| RF-13 | `search/unpaywall.py`, `search/parsing.scielo_pid` | `tests/test_academic_search.py` |
+| RF-11, RF-15 | `search/service.search_academic`, `search/sources.py`, `search/merge.py` | `tests/test_academic_search.py`, `tests/test_search_sources.py` |
+| RF-13 | `search/unpaywall.py`, `search/service.scielo_fallback_url` | `tests/test_academic_search.py`, `tests/test_search_sources.py` |
 | RF-14 | `search/download.download_pdf` | `tests/test_academic_search.py` |
 | RF-19, RF-20 | `research_service.build_question` | `tests/test_research_service.py` |
 | RF-22 | `export.answer_to_markdown`, `export.document_to_markdown` | `tests/test_export_and_ui.py` |

@@ -41,6 +41,10 @@ services:
       PDF_DIR: /app/documentos
       PQA_HOME: /app/.pqa
       CONTACT_EMAIL: ${CONTACT_EMAIL:-}
+      SEMANTIC_SCHOLAR_API_KEY: ${SEMANTIC_SCHOLAR_API_KEY:-}
+      OPENALEX_API_KEY: ${OPENALEX_API_KEY:-}
+      CORE_API_KEY: ${CORE_API_KEY:-}
+      SEARCH_SOURCES: ${SEARCH_SOURCES:-}
       ANSWER_LANGUAGE: ${ANSWER_LANGUAGE:-português do Brasil}
       CITATION_UPPERCASE: ${CITATION_UPPERCASE:-false}
     volumes:

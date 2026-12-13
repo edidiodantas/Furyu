@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ipeia_academico.providers import Provider, UnknownProviderError, get_provider, litellm_model_name
+from ipeia_academico.search.sources import DEFAULT_SOURCES, UnknownSourceError, normalize_sources
 
 DEFAULT_PROVIDER = "ollama"
 DEFAULT_OLLAMA_MODEL = "qwen3.5:4b"
@@ -52,6 +53,9 @@ class AppConfig:
     evidence_k: int
     answer_max_sources: int
     citation_uppercase: bool = False
+    openalex_api_key: str = ""
+    core_api_key: str = ""
+    search_sources: tuple[str, ...] = DEFAULT_SOURCES
 
     @property
     def llm_name(self) -> str:
@@ -198,7 +202,19 @@ def load_config(env: Mapping[str, str], root: Path) -> AppConfig:
         answer_max_sources=_positive_int(env, "ANSWER_MAX_SOURCES", DEFAULT_ANSWER_MAX_SOURCES, 50),
         # NBR 10520:2023 usa (Silva, 2020); algumas instituições ainda pedem (SILVA, 2020).
         citation_uppercase=_bool(env, "CITATION_UPPERCASE", False),
+        openalex_api_key=_get(env, "OPENALEX_API_KEY"),
+        core_api_key=_get(env, "CORE_API_KEY"),
+        search_sources=_search_sources(env),
     )
+
+
+def _search_sources(env: Mapping[str, str]) -> tuple[str, ...]:
+    """SEARCH_SOURCES=oasisbr,openalex,... (vazio = todas)."""
+    raw = _get(env, "SEARCH_SOURCES")
+    try:
+        return normalize_sources(raw.split(",") if raw else None)
+    except UnknownSourceError as exc:
+        raise ConfigError(f"SEARCH_SOURCES: {exc}") from exc
 
 
 def missing_api_key(config: AppConfig, env: Mapping[str, str]) -> str:

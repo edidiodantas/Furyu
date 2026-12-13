@@ -266,7 +266,7 @@ def prefill_from_catalog(
     """Dados iniciais da referência a partir de um resultado de busca.
 
     Só aproveita os autores quando o catálogo os entrega como "Prenome
-    Sobrenome" separados por vírgula (Semantic Scholar e Crossref). No
+    Sobrenome" separados por vírgula (Semantic Scholar, Crossref, OpenAlex e arXiv). No
     Oasisbr o nome já vem com vírgula ("Silva, João"), e a lista separada por
     vírgulas fica ambígua; nesse caso os autores ficam para você preencher.
     """

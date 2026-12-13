@@ -4,7 +4,7 @@
 
 Pesquisa, leitura e escrita acadêmica no seu computador, com IA **100% local** (Ollama), sem custo de API e sem enviar seus arquivos para a nuvem.
 
-Você monta um **acervo** com artigos e livros (PDF, TXT, MD, HTML), busca artigos em acesso aberto (Oasisbr/IBICT, Semantic Scholar, Crossref, Unpaywall) e faz perguntas. As respostas trazem citações dos seus documentos e podem ser baixadas em Markdown para usar na escrita.
+Você monta um **acervo** com artigos e livros (PDF, TXT, MD, HTML), busca artigos em acesso aberto (Oasisbr/IBICT, OpenAlex, CORE, arXiv, Semantic Scholar, Crossref, com PDFs pelo Unpaywall e pela SciELO) e faz perguntas. As respostas trazem citações dos seus documentos e podem ser baixadas em Markdown para usar na escrita.
 
 Construído sobre o [PaperQA2](https://github.com/Future-House/paper-qa) (Apache 2.0), com interface em Streamlit.
 
@@ -60,10 +60,15 @@ ipeia_academico/
   async_runner.py           Event loop único para chamar o PaperQA2 a partir do Streamlit
   search/                   Busca em catálogos abertos e download de PDF
     catalogs.py             Oasisbr, Semantic Scholar, Crossref
+    openalex.py             OpenAlex (só obras em acesso aberto)
+    core_ac.py              CORE (repositórios abertos)
+    arxiv.py                arXiv (preprints; respeita 1 pedido a cada 3 s)
+    sources.py              Registro das fontes (SEARCH_SOURCES no .env)
+    merge.py                Mescla e remove duplicados (funções puras)
     unpaywall.py            PDF aberto pelo DOI
     download.py             Download com limite de tamanho e checagem %PDF
-    parsing.py              Extração de metadados (funções puras)
-    service.py              Cascata de catálogos + deduplicação
+    parsing.py              Extração de metadados e link SciELO por coleção (funções puras)
+    service.py              Fontes em paralelo + mescla + Unpaywall
   export.py                 Exporta o resultado para Markdown
   ui_helpers.py             Funções puras da interface
 tests/                      Testes unitários (pytest), sem rede e sem Ollama

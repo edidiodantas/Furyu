@@ -51,7 +51,12 @@ EPUB e DOCX nao sao aceitos: converta para PDF ou TXT (ex.: Calibre, LibreOffice
 
 2. BUSCAR ARTIGOS (ACESSO ABERTO)
 ---------------------------------
-Oasisbr (IBICT) primeiro; se nao houver resultado, Semantic Scholar e Crossref.
+Todas as fontes ao mesmo tempo, com os resultados mesclados (sem repetidos):
+Oasisbr (IBICT), OpenAlex, CORE, arXiv, Semantic Scholar e Crossref.
+Escolha as fontes em SEARCH_SOURCES no .env (vazio = todas).
+OpenAlex: coloque OPENALEX_API_KEY (gratis) no .env; sem ela a cota e pequena.
+CORE: CORE_API_KEY e opcional (sem ela ha limite de buscas).
+PDF da SciELO: montado no site da colecao do artigo (Brasil, Mexico, Chile...).
 Unpaywall so para achar PDF livre pelo DOI (precisa de CONTACT_EMAIL real no .env).
 Se um catalogo falhar, a busca continua nos outros e mostra um aviso.
 Botao "Baixar PDF aberto e indexar": baixa o PDF legal e adiciona ao acervo.
