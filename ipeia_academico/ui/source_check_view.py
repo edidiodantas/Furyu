@@ -41,13 +41,12 @@ def render_source_check(
     run: RunAsync,
 ) -> None:
     """`get_checker` só é chamado no clique: carregar o embedding custa memória e tempo."""
-    st.markdown("#### Conferir fontes")
-    st.caption(
-        "Para cada frase com citação, mostra o trecho do documento anexado que a sustenta "
-        "(documento e página) e sinaliza as frases cujo trecho não se parece com o que foi escrito. "
-        "A nota é um indicador aproximado: leia o trecho antes de decidir."
-    )
-    if st.button("Conferir fontes", key=f"check_sources_{result_id}"):
+    if st.button(
+        "Conferir fontes", key=f"check_sources_{result_id}", icon=":material/fact_check:",
+        help="Para cada frase com citação, mostra o trecho do documento que a sustenta (documento e "
+        "página) e sinaliza as frases cujo trecho não se parece com o que foi escrito. A nota é um "
+        "indicador aproximado: leia o trecho antes de decidir.",
+    ):
         with st.spinner("Comparando cada frase com os trechos citados…"):
             try:
                 report = run(get_checker().check(sessions, titles))

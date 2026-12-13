@@ -31,3 +31,18 @@ def format_score(score: Any) -> str:
     if isinstance(score, (int, float)):
         return f"{score:g}"
     return ""
+
+
+def hit_details(hit: Any) -> str:
+    """Uma linha com autores · revista · fonte · DOI (o que existir).
+
+    Antes eram quatro linhas soltas por resultado; juntar deixa a lista mais curta.
+    """
+    doi = getattr(hit, "doi", "") or ""
+    parts = (
+        getattr(hit, "authors", "") or "",
+        getattr(hit, "venue", "") or "",
+        getattr(hit, "source", "") or "",
+        f"DOI: {doi}" if doi else "",
+    )
+    return " · ".join(p.strip() for p in parts if p and p.strip())
