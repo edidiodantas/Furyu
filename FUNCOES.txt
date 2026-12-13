@@ -16,7 +16,8 @@ O ACERVO FICA SALVO EM DISCO: fechar a aba ou reiniciar o PC nao apaga o indice.
 
 TOPO DA TELA
 ------------
-Logo IPeia, nome do programa e uma etiqueta de status:
+Logo IPeia em destaque, nome do programa ("IPeia" em azul, "Academico" em laranja,
+as cores da logo), frase de apresentacao e uma etiqueta de status:
   verde    "IA pronta · N documentos"
   vermelha "IA indisponivel" (Ollama desligado ou modelo errado). Nesse caso
            aparece tambem uma faixa vermelha com o motivo.
@@ -35,6 +36,11 @@ BOTAO "Configuracoes" (canto superior direito)
   - Status tecnico: mensagem completa da checagem do Ollama.
   Por enquanto a janela so MOSTRA a configuracao: para mudar, edite o .env
   e reinicie o programa.
+
+TAMANHO DA LETRA
+  Letra base de 18 px e cor azul da marca, em .streamlit/config.toml
+  ([theme] baseFontSize e primaryColor). Para aumentar mais, troque o
+  numero e reinicie o programa.
 
 ABAS DA TELA PRINCIPAL
   "Perguntar e escrever" (abre primeiro), "Buscar artigos" e "Meus documentos".

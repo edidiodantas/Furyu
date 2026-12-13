@@ -11,3 +11,9 @@ headless = true
 address = "127.0.0.1"
 # Em MB. Igual a MAX_FILE_BYTES em ipeia_academico/library.py (livros grandes).
 maxUploadSize = 200
+
+[theme]
+# Letra maior (padrão do Streamlit = 16): pedido do Edídio, a tela ficava pequena no notebook.
+baseFontSize = 18
+# Azul da marca IPeia no lugar do vermelho padrão (botões, abas, seleção).
+primaryColor = "#1f77b4"

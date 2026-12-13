@@ -41,6 +41,7 @@ from ipeia_academico.writing_service import AcademicWriter
 
 ROOT = Path(__file__).resolve().parent
 APP_NAME = "IPeia Acadêmico"
+TAGLINE = "Pesquisa e escrita acadêmica com IA, a partir do seu acervo."
 # Logo oficial IPeia (obrigatória em todos os projetos).
 LOGO_PATH = ROOT / "assets" / "logo-ipeia.png"
 FAVICON_PATH = ROOT / "assets" / "favicon-ipeia.png"
@@ -150,7 +151,7 @@ def render_main(
         config, health, profile, service, SOURCE_LABELS, run, on_library_reset=_clear_screen
     )
     chip = status_chip(health, len(service.list_documents()), is_local=config.is_local)
-    render_header(APP_NAME, LOGO_PATH, chip, lambda: open_settings(settings))
+    render_header(APP_NAME, LOGO_PATH, chip, TAGLINE, lambda: open_settings(settings))
     if not health.ok:
         # Sem a IA os botões ficam desligados: o motivo precisa estar à vista.
         st.error(f"{health.message} Veja **Configurações › Status técnico**.")
